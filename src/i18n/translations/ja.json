@@ -265,6 +265,10 @@
 
     "Get subscription": "サブスクリプションを購入",
     "Subscribe with App Store": "App Store で登録",
+    "{{price}}/year": "{{price}}/年",
+    "Restore Purchases": "購入を復元",
+    "No purchases to restore.": "復元できる購入はありません。",
+    "Unable to restore App Store purchases.": "App Store の購入を復元できません。",
     "App Store subscription": "App Store サブスクリプション",
     "Your purchase is awaiting approval.": "購入の承認を待っています。",
     "Unable to open App Store subscriptions.": "App Store サブスクリプションを開けません。",

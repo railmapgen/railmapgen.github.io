@@ -103,6 +103,10 @@
 
     "Get subscription": "Get subscription",
     "Subscribe with App Store": "Subscribe with App Store",
+    "{{price}}/year": "{{price}}/year",
+    "Restore Purchases": "Restore Purchases",
+    "No purchases to restore.": "No purchases to restore.",
+    "Unable to restore App Store purchases.": "Unable to restore App Store purchases.",
     "App Store subscription": "App Store subscription",
     "Your purchase is awaiting approval.": "Your purchase is awaiting approval.",
     "Unable to open App Store subscriptions.": "Unable to open App Store subscriptions.",

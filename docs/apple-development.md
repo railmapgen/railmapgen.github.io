@@ -71,7 +71,7 @@ Regenerate the Xcode project after updating the browser integration to include t
 
 ### App Store subscriptions
 
-The AppStore account subscription dialog retains the plan comparison and introduction from Toolkit 3.2.47. Only the acquisition section at the bottom is replaced with one button to open Apple's native `StoreView`; external payment links and the CDKey form are hidden. This purchase interface requires iOS 17+ or macOS 14+. Older systems receive an availability error when opening it. Website and other desktop distributions keep the full upstream guide and CDKey flow.
+The AppStore account subscription dialog retains the plan comparison and introduction from Toolkit 3.2.47. Only the acquisition section at the bottom is replaced with App Store purchase buttons showing localized per-year pricing (one button for the active plan on mobile, or three side-by-side plan buttons on wide screens) and a secondary Restore Purchases button underneath; external payment links and the CDKey form are hidden. Clicking a purchase button directly opens Apple's native StoreKit payment sheet via `Product.purchase()` without an intermediate storefront modal. This purchase interface requires iOS 16+ or macOS 13+. Older systems receive an availability error when opening it. Website and other desktop distributions keep the full upstream guide and CDKey flow.
 
 The current account server has not deployed IAP. The client treats an HTTP 404 from `/v1/iap/context` as unavailable: automatic recovery quietly skips it, and the purchase button reports that subscriptions are not yet available. Account login, token refresh and cloud synchronization continue to use the original server without requiring StoreKit authentication or IAP support.
 

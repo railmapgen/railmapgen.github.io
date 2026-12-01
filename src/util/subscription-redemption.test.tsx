@@ -8,8 +8,10 @@ import { apiFetch, checkTokenAndRefresh } from './api';
 import { API_ENDPOINT, FRAME_ID_PREFIX } from './constants';
 import {
     installAppleSubscriptions,
+    loadAppleProducts,
     purchaseAppleSubscription,
     registerSubscriptionRedemption,
+    restoreAppleSubscriptions,
 } from './subscription-redemption';
 
 vi.mock('./api', async importOriginal => {
@@ -173,7 +175,7 @@ describe('Apple subscription purchase and delivery', () => {
                 ? { hasPendingTransactions: true }
                 : message.type === 'configuration'
                   ? configuration
-                  : message.type === 'purchase'
+                  : message.type === 'purchase' || message.type === 'restore'
                     ? result
                     : {};
 
@@ -273,8 +275,7 @@ describe('Apple subscription purchase and delivery', () => {
             await expect(purchaseAppleSubscription(createLoggedInStore())).resolves.toBe('purchased');
             expect(postMessage).toHaveBeenCalledWith({
                 type: 'purchase',
-                productIDs,
-                language: rmgRuntime.getLanguage(),
+                productID: 'nr_rmp_ultimate',
                 allowedEnvironments: ['SANDBOX'],
             });
             const verification = vi
@@ -307,8 +308,7 @@ describe('Apple subscription purchase and delivery', () => {
         await expect(purchaseAppleSubscription(createLoggedInStore())).resolves.toBe('purchased');
         expect(postMessage).toHaveBeenCalledWith({
             type: 'purchase',
-            productIDs,
-            language: rmgRuntime.getLanguage(),
+            productID: 'nr_rmp_ultimate',
             allowedEnvironments: [environment],
         });
         expect(apiFetch).toHaveBeenCalledWith(
@@ -417,8 +417,7 @@ describe('Apple subscription purchase and delivery', () => {
         await waitFor(() => expect(completeVerification).toBeTypeOf('function'));
         expect(postMessage).toHaveBeenCalledWith({
             type: 'purchase',
-            productIDs,
-            language: rmgRuntime.getLanguage(),
+            productID: 'nr_rmp_ultimate',
             allowedEnvironments: ['PRODUCTION'],
         });
         expect(rmgRuntime.postEvent).not.toHaveBeenCalled();
@@ -486,6 +485,36 @@ describe('Apple subscription purchase and delivery', () => {
         expect(rmgRuntime.postEvent).toHaveBeenCalledOnce();
     });
 
+    it('loads localized StoreKit prices mapped to each subscription plan', async () => {
+        postMessage.mockImplementation(async message =>
+            message.type === 'products'
+                ? {
+                      products: [
+                          { id: 'nr_rmp_ultimate', displayPrice: '¥68.00' },
+                          { id: 'nr_rmp_cloud', displayPrice: '¥38.00' },
+                          { id: 'nr_rmp_export', displayPrice: '¥38.00' },
+                      ],
+                  }
+                : {}
+        );
+        vi.mocked(apiFetch).mockResolvedValue(
+            response({
+                ...context,
+                products: [
+                    { productId: 'nr_rmp_ultimate', subscriptionTypes: ['RMP_CLOUD', 'RMP_EXPORT'] },
+                    { productId: 'nr_rmp_cloud', subscriptionTypes: ['RMP_CLOUD'] },
+                    { productId: 'nr_rmp_export', subscriptionTypes: ['RMP_EXPORT'] },
+                ],
+            })
+        );
+        await expect(loadAppleProducts(createLoggedInStore())).resolves.toEqual({
+            ultimate: { productId: 'nr_rmp_ultimate', displayPrice: '¥68.00' },
+            cloud: { productId: 'nr_rmp_cloud', displayPrice: '¥38.00' },
+            export: { productId: 'nr_rmp_export', displayPrice: '¥38.00' },
+        });
+        expect(postMessage).toHaveBeenCalledWith({ type: 'products', productIDs });
+    });
+
     it('stops a restore batch at the rate limit and preserves remaining transactions', async () => {
         const restored = [transaction, { ...transaction, id: 'second' }, { ...transaction, id: 'third' }];
         postMessage.mockImplementation(nativeResult({ status: 'restored', transactions: restored }));
@@ -499,7 +528,7 @@ describe('Apple subscription purchase and delivery', () => {
             return response({ subscriptions });
         });
         const store = createLoggedInStore();
-        await expect(purchaseAppleSubscription(store)).rejects.toThrow('Too many App Store verification requests');
+        await expect(restoreAppleSubscriptions(store)).rejects.toThrow('Too many App Store verification requests');
         expect(submissions).toBe(2);
         expect(postMessage.mock.calls.filter(([message]) => message.type === 'finish')).toEqual([
             [{ type: 'finish', transactionIDs: [transaction.id] }],
@@ -592,7 +621,7 @@ describe('Apple subscription purchase and delivery', () => {
             }
             return response({ subscriptions });
         });
-        await expect(purchaseAppleSubscription(store)).rejects.toThrow('belongs to another account');
+        await expect(restoreAppleSubscriptions(store)).rejects.toThrow('belongs to another account');
         expect(postMessage).toHaveBeenLastCalledWith({ type: 'finish', transactionIDs: ['other-chain'] });
         expect(store.getState().account.activeSubscriptions.RMP_CLOUD).toBe(subscriptions[0].expires);
         expect(rmgRuntime.postEvent).toHaveBeenCalledOnce();

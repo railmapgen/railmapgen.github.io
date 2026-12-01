@@ -266,6 +266,10 @@
 
     "Get subscription": "取得訂閱",
     "Subscribe with App Store": "透過 App Store 訂閱",
+    "{{price}}/year": "{{price}}/年",
+    "Restore Purchases": "回復購買項目",
+    "No purchases to restore.": "沒有可回復的購買項目。",
+    "Unable to restore App Store purchases.": "無法回復 App Store 購買項目。",
     "App Store subscription": "App Store 訂閱",
     "Your purchase is awaiting approval.": "您的購買正在等待批准。",
     "Unable to open App Store subscriptions.": "無法開啟 App Store 訂閱。",

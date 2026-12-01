@@ -265,6 +265,10 @@
 
     "Get subscription": "구독 구매",
     "Subscribe with App Store": "App Store에서 구독",
+    "{{price}}/year": "{{price}}/년",
+    "Restore Purchases": "구입 항목 복원",
+    "No purchases to restore.": "복원할 구입 항목이 없습니다.",
+    "Unable to restore App Store purchases.": "App Store 구입 항목을 복원할 수 없습니다.",
     "App Store subscription": "App Store 구독",
     "Your purchase is awaiting approval.": "구매 승인을 기다리는 중입니다.",
     "Unable to open App Store subscriptions.": "App Store 구독을 열 수 없습니다.",

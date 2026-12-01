@@ -1,6 +1,5 @@
 import Foundation
 import StoreKit
-import SwiftUI
 import WebKit
 
 #if os(iOS)
@@ -68,7 +67,7 @@ private func subscriptionEnvironment(_ environment: AppStore.Environment) -> Str
     }
 }
 
-@available(iOS 17.0, macOS 14.0, *)
+@available(iOS 16.0, macOS 13.0, *)
 private func verifiedSubscriptionEnvironment(refresh: Bool = false) async throws -> String {
     let verification = refresh ? try await AppTransaction.refresh() : try await AppTransaction.shared
     guard case .verified(let transaction) = verification else {
@@ -91,7 +90,7 @@ private func verifiedSubscriptionEnvironment(refresh: Bool = false) async throws
     return environment
 }
 
-@available(iOS 17.0, macOS 14.0, *)
+@available(iOS 16.0, macOS 13.0, *)
 private func subscriptionConfiguration() async throws -> [String: String] {
     do {
         let environment = try await verifiedSubscriptionEnvironment()
@@ -119,9 +118,8 @@ private func subscriptionConfiguration() async throws -> [String: String] {
 private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply {
     static let shared = RMTSubscriptions()
     private let webViews = NSHashTable<WKWebView>.weakObjects()
-    private var presentation: AnyObject?
     private var deliveredTransactionIDs = Set<String>()
-    private var preparingPurchase = false
+    private var activeOperation = false
     private var updatesTask: Task<Void, Never>?
 
     func register(_ webView: WKWebView) {
@@ -130,12 +128,12 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         webView.configuration.userContentController.addScriptMessageHandler(
             self, contentWorld: .page, name: "rmtSubscriptions"
         )
-        if #available(iOS 17.0, macOS 14.0, *) {
+        if #available(iOS 16.0, macOS 13.0, *) {
             startTransactionUpdates()
         }
     }
 
-    @available(iOS 17.0, macOS 14.0, *)
+    @available(iOS 16.0, macOS 13.0, *)
     private func startTransactionUpdates() {
         guard updatesTask == nil else { return }
         // Observe approvals and renewals without querying app configuration or
@@ -163,8 +161,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
             replySubscriptionError("Subscriptions are only available to the bundled application.", code: 1, reply: replyHandler)
             return
         }
-        guard #available(iOS 17.0, macOS 14.0, *) else {
-            replySubscriptionError("App Store subscriptions require iOS 17 or macOS 14 or later.", code: 2, reply: replyHandler)
+        guard #available(iOS 16.0, macOS 13.0, *) else {
+            replySubscriptionError("App Store subscriptions require iOS 16 or macOS 13 or later.", code: 2, reply: replyHandler)
             return
         }
         switch type {
@@ -186,8 +184,12 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
                     replySubscriptionError(error, reply: replyHandler)
                 }
             }
+        case "products":
+            fetchProducts(body, reply: replyHandler)
         case "purchase":
             purchase(body, webView: webView, reply: replyHandler)
+        case "restore":
+            restore(body, reply: replyHandler)
         case "recover":
             guard let ids = body["productIDs"] as? [String], !ids.isEmpty,
                   ids.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
@@ -234,7 +236,7 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         }
     }
 
-    @available(iOS 17.0, macOS 14.0, *)
+    @available(iOS 16.0, macOS 13.0, *)
     private func authorizeEnvironment(_ body: [String: Any], refreshOnFailure: Bool = false) async throws -> String {
         let environment: String
         do {
@@ -242,8 +244,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         } catch {
             guard refreshOnFailure else { throw error }
             if let failure = error as? SubscriptionError, case .testflightEnvironment = failure { throw error }
-            // Called only by the purchase button. Authentication prompts must
-            // not be triggered by startup or background recovery.
+            // Called only by explicit user actions (purchase/restore). Authentication
+            // prompts must not be triggered by startup or background recovery.
             logSubscriptionError(error)
             environment = try await verifiedSubscriptionEnvironment(refresh: true)
         }
@@ -253,7 +255,7 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         return environment
     }
 
-    @available(iOS 17.0, macOS 14.0, *)
+    @available(iOS 16.0, macOS 13.0, *)
     private func publishTransactionHint() {
         let script = "window.dispatchEvent(new Event('rmt-apple-transaction'));"
         for webView in webViews.allObjects where isBundledSubscriptionURL(webView.url) {
@@ -261,213 +263,155 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         }
     }
 
-    @available(iOS 17.0, macOS 14.0, *)
-    private func purchase(
-        _ body: [String: Any], webView: WKWebView,
-        reply: @escaping (Any?, String?) -> Void
-    ) {
-        guard presentation == nil, !preparingPurchase else {
-            replySubscriptionError("The App Store subscription window is already open.", code: 6, reply: reply)
-            return
-        }
-        guard let productIDs = body["productIDs"] as? [String], !productIDs.isEmpty,
-              productIDs.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+    @available(iOS 16.0, macOS 13.0, *)
+    private func fetchProducts(_ body: [String: Any], reply: @escaping SubscriptionReply) {
+        guard let ids = body["productIDs"] as? [String], !ids.isEmpty,
+              ids.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
             replySubscriptionError("No App Store subscription products have been configured.", code: 3, reply: reply)
             return
         }
         var seen = Set<String>()
-        let orderedProductIDs = productIDs.filter { seen.insert($0).inserted }
-        preparingPurchase = true
-        Task { [self] in
-            defer { preparingPurchase = false }
+        let orderedIDs = ids.filter { seen.insert($0).inserted }
+        Task {
             do {
-                let environment = try await authorizeEnvironment(body, refreshOnFailure: true)
-                startTransactionUpdates()
-                let session = RMTSubscriptionPresentation(
-                    productIDs: orderedProductIDs,
-                    language: body["language"] as? String,
-                    environment: environment
-                ) { [weak self] response, error in
-                    if let transactions = response?["transactions"] as? [[String: String]] {
-                        self?.deliveredTransactionIDs.formUnion(transactions.compactMap { $0["id"] })
-                    }
-                    self?.presentation = nil
-                    if let error { replySubscriptionError(error, reply: reply) }
-                    else { reply(response, nil) }
+                let fetched = try await Product.products(for: orderedIDs)
+                let byID = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+                let items: [[String: String]] = orderedIDs.compactMap { id in
+                    guard let product = byID[id], product.type == .nonRenewable else { return nil }
+                    return [
+                        "id": product.id,
+                        "displayName": product.displayName,
+                        "description": product.description,
+                        "displayPrice": product.displayPrice,
+                    ]
                 }
-                presentation = session
-                await session.present(from: webView)
+                reply(["products": items], nil)
             } catch {
                 replySubscriptionError(error, reply: reply)
             }
         }
     }
-}
 
-@available(iOS 17.0, macOS 14.0, *)
-@MainActor
-private final class RMTSubscriptionPresentation: NSObject, ObservableObject {
-    let productIDs: [String]
-    private(set) var products: [Product] = []
-    let language: String
-    let labels: SubscriptionLabels
-    let environment: String
-    @Published var busy = false
-    @Published var errorMessage: String?
-    private var response: [String: Any]?
-    private var responseError: Error?
-    private var completed = false
-    private var closing = false
-    private let completion: ([String: Any]?, Error?) -> Void
-    #if os(iOS)
-    private var controller: UIViewController?
-    #elseif os(macOS)
-    private var panel: NSPanel?
-    private weak var parentWindow: NSWindow?
-    #endif
-
-    init(
-        productIDs: [String], language: String?, environment: String,
-        completion: @escaping ([String: Any]?, Error?) -> Void
+    @available(iOS 16.0, macOS 13.0, *)
+    private func purchase(
+        _ body: [String: Any], webView: WKWebView,
+        reply: @escaping SubscriptionReply
     ) {
-        self.productIDs = productIDs
-        self.language = SubscriptionLabels.supportedLanguage(language)
-        self.labels = SubscriptionLabels(language: self.language)
-        self.environment = environment
-        self.completion = completion
-    }
-
-    func present(from webView: WKWebView) async {
-        do {
-            let fetched = try await Product.products(for: productIDs)
-            let byID = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-            let ordered = productIDs.compactMap { byID[$0] }
-            guard ordered.count == productIDs.count,
-                  ordered.allSatisfy({ $0.type == .nonRenewable }) else {
-                throw SubscriptionError.unavailableProducts
+        guard !activeOperation else {
+            replySubscriptionError("An App Store purchase operation is already in progress.", code: 6, reply: reply)
+            return
+        }
+        guard let rawProductID = body["productID"] as? String else {
+            replySubscriptionError("No App Store subscription products have been configured.", code: 3, reply: reply)
+            return
+        }
+        let productID = rawProductID.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !productID.isEmpty else {
+            replySubscriptionError("No App Store subscription products have been configured.", code: 3, reply: reply)
+            return
+        }
+        activeOperation = true
+        Task { [self] in
+            defer { activeOperation = false }
+            do {
+                let environment = try await authorizeEnvironment(body, refreshOnFailure: true)
+                startTransactionUpdates()
+                let fetched = try await Product.products(for: [productID])
+                guard let product = fetched.first(where: { $0.id == productID && $0.type == .nonRenewable }) else {
+                    throw SubscriptionError.unavailableProducts
+                }
+                let result = try await presentPurchaseSheet(for: product, webView: webView)
+                switch result {
+                case .success(let verification):
+                    guard case .verified(let transaction) = verification else {
+                        if case .unverified(_, let error) = verification {
+                            throw NSError(domain: "RailMapToolkit.StoreKit", code: 9, userInfo: [
+                                NSLocalizedDescriptionKey: SubscriptionError.unverifiedTransaction.localizedDescription,
+                                NSUnderlyingErrorKey: error,
+                            ])
+                        }
+                        throw SubscriptionError.unverifiedTransaction
+                    }
+                    guard transaction.productType == .nonRenewable,
+                          subscriptionEnvironment(transaction.environment) == environment,
+                          transaction.productID == productID else {
+                        throw SubscriptionError.unverifiedTransaction
+                    }
+                    let payload = transactionPayload(transaction, verification.jwsRepresentation)
+                    deliveredTransactionIDs.insert(String(transaction.id))
+                    reply(["status": "purchased", "transactions": [payload]], nil)
+                case .userCancelled:
+                    reply(["status": "cancelled", "transactions": []], nil)
+                case .pending:
+                    reply(["status": "pending", "transactions": []], nil)
+                @unknown default:
+                    throw SubscriptionError.unknownPurchaseResult
+                }
+            } catch {
+                replySubscriptionError(error, reply: reply)
             }
-            products = ordered
-            #if os(iOS)
-            guard var presenter = webView.window?.rootViewController else {
-                throw SubscriptionError.unavailableWindow
-            }
-            while let presented = presenter.presentedViewController { presenter = presented }
-            guard !presenter.isBeingDismissed, !presenter.isBeingPresented,
-                  presenter.viewIfLoaded?.window != nil else {
-                throw SubscriptionError.unavailableWindow
-            }
-            let host = UIHostingController(rootView: RMTSubscriptionView(session: self))
-            host.modalPresentationStyle = .formSheet
-            controller = host
-            presenter.present(host, animated: true)
-            host.presentationController?.delegate = self
-            #elseif os(macOS)
-            guard let window = webView.window, window.attachedSheet == nil else {
-                throw SubscriptionError.unavailableWindow
-            }
-            let host = NSHostingController(rootView: RMTSubscriptionView(session: self))
-            let sheet = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 560, height: 680),
-                                styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
-            sheet.title = "App Store"
-            sheet.contentViewController = host
-            sheet.minSize = NSSize(width: 420, height: 480)
-            sheet.delegate = self
-            panel = sheet
-            parentWindow = window
-            window.beginSheet(sheet) { [weak self] _ in self?.publish() }
-            #endif
-        } catch {
-            responseError = error
-            publish()
         }
     }
 
-    func purchased(_ result: Result<Product.PurchaseResult, Error>) {
-        guard !closing, !completed else { return }
-        busy = false
-        switch result {
-        case .success(.success(let verification)):
-            guard case .verified(let transaction) = verification, accepts(transaction) else {
-                errorMessage = "The App Store transaction could not be verified."
-                return
-            }
-            finish(status: "purchased", transactions: [transactionPayload(transaction, verification.jwsRepresentation)])
-        case .success(.userCancelled):
-            finish(status: "cancelled")
-        case .success(.pending):
-            finish(status: "pending")
-        case .failure(let error):
-            logSubscriptionError(error)
-            errorMessage = error.localizedDescription
-        @unknown default:
-            errorMessage = "The App Store returned an unknown purchase result."
-        }
-    }
-
-    func restore() async {
-        guard !busy, !closing, !completed else { return }
-        busy = true
-        do {
-            try await AppStore.sync()
-            var transactions = [String: [String: String]]()
-            for await result in StoreKit.Transaction.unfinished {
-                guard case .verified(let transaction) = result, accepts(transaction) else { continue }
-                transactions[String(transaction.id)] = transactionPayload(transaction, result.jwsRepresentation)
-            }
-            for await result in StoreKit.Transaction.currentEntitlements {
-                guard case .verified(let transaction) = result, accepts(transaction) else { continue }
-                transactions[String(transaction.id)] = transactionPayload(transaction, result.jwsRepresentation)
-            }
-            busy = false
-            guard !transactions.isEmpty else {
-                errorMessage = labels.noPurchases
-                return
-            }
-            finish(status: "restored", transactions: Array(transactions.values))
-        } catch {
-            busy = false
-            logSubscriptionError(error)
-            errorMessage = error.localizedDescription
-        }
-    }
-
-    func cancel() {
-        guard !busy else { return }
-        finish(status: "cancelled")
-    }
-
-    private func accepts(_ transaction: StoreKit.Transaction) -> Bool {
-        transaction.productType == .nonRenewable &&
-            subscriptionEnvironment(transaction.environment) == environment &&
-            productIDs.contains(transaction.productID)
-    }
-
-    private func finish(status: String, transactions: [[String: String]] = []) {
-        guard !closing, !completed else { return }
-        closing = true
-        response = ["status": status, "transactions": transactions]
+    @available(iOS 16.0, macOS 13.0, *)
+    private func presentPurchaseSheet(for product: Product, webView: WKWebView) async throws -> Product.PurchaseResult {
         #if os(iOS)
-        if let controller, controller.presentingViewController != nil {
-            controller.dismiss(animated: true) { [weak self] in self?.publish() }
-        } else { publish() }
+        if #available(iOS 18.2, *), let scene = webView.window?.windowScene {
+            return try await product.purchase(confirmIn: scene)
+        }
+        return try await product.purchase()
         #elseif os(macOS)
-        if let panel, let parentWindow, panel.sheetParent != nil {
-            parentWindow.endSheet(panel)
-            panel.orderOut(nil)
-        } else { publish() }
+        if #available(macOS 15.2, *), let window = webView.window {
+            return try await product.purchase(confirmIn: window)
+        }
+        return try await product.purchase()
         #endif
     }
 
-    fileprivate func publish() {
-        guard !completed else { return }
-        completed = true
-        let result = response ?? (responseError == nil ? ["status": "cancelled", "transactions": []] : nil)
-        completion(result, responseError)
-        #if os(iOS)
-        controller = nil
-        #elseif os(macOS)
-        panel = nil
-        #endif
+    @available(iOS 16.0, macOS 13.0, *)
+    private func restore(_ body: [String: Any], reply: @escaping SubscriptionReply) {
+        guard !activeOperation else {
+            replySubscriptionError("An App Store purchase operation is already in progress.", code: 6, reply: reply)
+            return
+        }
+        guard let ids = body["productIDs"] as? [String], !ids.isEmpty,
+              ids.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+            replySubscriptionError("No App Store subscription products have been configured.", code: 3, reply: reply)
+            return
+        }
+        activeOperation = true
+        Task { [self] in
+            defer { activeOperation = false }
+            do {
+                let environment = try await authorizeEnvironment(body, refreshOnFailure: true)
+                startTransactionUpdates()
+                try await AppStore.sync()
+                let requested = Set(ids)
+                var transactions = [String: [String: String]]()
+                for await result in StoreKit.Transaction.unfinished {
+                    guard case .verified(let transaction) = result,
+                          transaction.productType == .nonRenewable,
+                          requested.contains(transaction.productID),
+                          subscriptionEnvironment(transaction.environment) == environment else { continue }
+                    transactions[String(transaction.id)] = transactionPayload(transaction, result.jwsRepresentation)
+                }
+                for await result in StoreKit.Transaction.currentEntitlements {
+                    guard case .verified(let transaction) = result,
+                          transaction.productType == .nonRenewable,
+                          requested.contains(transaction.productID),
+                          subscriptionEnvironment(transaction.environment) == environment else { continue }
+                    transactions[String(transaction.id)] = transactionPayload(transaction, result.jwsRepresentation)
+                }
+                if transactions.isEmpty {
+                    reply(["status": "empty", "transactions": []], nil)
+                    return
+                }
+                deliveredTransactionIDs.formUnion(transactions.keys)
+                reply(["status": "restored", "transactions": Array(transactions.values)], nil)
+            } catch {
+                replySubscriptionError(error, reply: reply)
+            }
+        }
     }
 }
 
@@ -477,103 +421,25 @@ private func transactionPayload(_ transaction: StoreKit.Transaction, _ signed: S
      "environment": subscriptionEnvironment(transaction.environment) ?? "UNKNOWN"]
 }
 
-private struct SubscriptionLabels {
-    let close: String
-    let restore: String
-    let ok: String
-    let noPurchases: String
-
-    static func supportedLanguage(_ value: String?) -> String {
-        let preference = value == "system" ? nil : value
-        let locale = Locale(identifier: preference ?? Bundle.main.preferredLocalizations.first ?? "en")
-        switch locale.languageCode {
-        case "zh":
-            return locale.scriptCode == "Hant" || ["TW", "HK", "MO"].contains(locale.regionCode ?? "")
-                ? "zh-Hant" : "zh-Hans"
-        case "ja": return "ja"
-        case "ko": return "ko"
-        default: return "en"
-        }
-    }
-
-    init(language: String) {
-        switch language {
-        case "zh-Hans":
-            (close, restore, ok, noPurchases) = ("关闭", "恢复购买", "好", "没有可恢复的购买项目。")
-        case "zh-Hant":
-            (close, restore, ok, noPurchases) = ("關閉", "回復購買項目", "好", "沒有可回復的購買項目。")
-        case "ja":
-            (close, restore, ok, noPurchases) = ("閉じる", "購入を復元", "OK", "復元できる購入はありません。")
-        case "ko":
-            (close, restore, ok, noPurchases) = ("닫기", "구입 항목 복원", "확인", "복원할 구입 항목이 없습니다.")
-        default:
-            (close, restore, ok, noPurchases) = ("Close", "Restore Purchases", "OK", "No purchases to restore.")
-        }
-    }
-}
-
-@available(iOS 17.0, macOS 14.0, *)
+@available(iOS 16.0, macOS 13.0, *)
 private enum SubscriptionError: LocalizedError {
-    case unavailableProducts, unavailableWindow, unverifiedEnvironment, testflightEnvironment, environmentNotAllowed
+    case unavailableProducts, unverifiedEnvironment, testflightEnvironment, environmentNotAllowed,
+         unverifiedTransaction, unknownPurchaseResult
     var errorDescription: String? {
         switch self {
         case .unavailableProducts:
             return "The configured App Store in-app purchases are unavailable."
-        case .unavailableWindow:
-            return "The application window is not ready to show App Store subscriptions."
         case .unverifiedEnvironment:
             return "The App Store payment environment could not be verified."
         case .testflightEnvironment:
             return "This TestFlight build only supports Sandbox purchases. Install it through TestFlight to continue."
         case .environmentNotAllowed:
             return "The subscription server environment does not match the App Store environment."
+        case .unverifiedTransaction:
+            return "The App Store transaction could not be verified."
+        case .unknownPurchaseResult:
+            return "The App Store returned an unknown purchase result."
         }
-    }
-}
-
-#if os(iOS)
-@available(iOS 17.0, *)
-extension RMTSubscriptionPresentation: UIAdaptivePresentationControllerDelegate {
-    func presentationControllerShouldDismiss(_ presentationController: UIPresentationController) -> Bool { !busy }
-    func presentationControllerDidDismiss(_ presentationController: UIPresentationController) { publish() }
-}
-#elseif os(macOS)
-@available(macOS 14.0, *)
-extension RMTSubscriptionPresentation: NSWindowDelegate {
-    func windowShouldClose(_ sender: NSWindow) -> Bool {
-        cancel()
-        return false
-    }
-}
-#endif
-
-@available(iOS 17.0, macOS 14.0, *)
-@MainActor
-private struct RMTSubscriptionView: View {
-    @ObservedObject var session: RMTSubscriptionPresentation
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Button(session.labels.close) { session.cancel() }
-                    .disabled(session.busy)
-                Spacer()
-                Button(session.labels.restore) { Task { await session.restore() } }
-                    .disabled(session.busy)
-            }
-            .padding()
-            StoreView(products: session.products)
-                .onInAppPurchaseStart { _ in session.busy = true }
-                .onInAppPurchaseCompletion { _, result in session.purchased(result) }
-        }
-        .interactiveDismissDisabled(session.busy)
-        .alert("App Store", isPresented: Binding(
-            get: { session.errorMessage != nil },
-            set: { if !$0 { session.errorMessage = nil } }
-        )) {
-            Button(session.labels.ok, role: .cancel) { session.errorMessage = nil }
-        } message: { Text(session.errorMessage ?? "") }
-        .environment(\.locale, Locale(identifier: session.language))
     }
 }
 

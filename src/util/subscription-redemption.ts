@@ -35,6 +35,13 @@ export const registerSubscriptionRedemption = (store: RootStore) => {
     });
 };
 
+export type AppleSubscriptionPlan = 'cloud' | 'export' | 'ultimate';
+
+export interface ApplePlanProduct {
+    productId: string;
+    displayPrice?: string;
+}
+
 interface AppleTransaction {
     id: string;
     productID: string;
@@ -43,15 +50,25 @@ interface AppleTransaction {
 }
 
 interface PurchaseResult {
-    status: 'purchased' | 'restored' | 'cancelled' | 'pending';
+    status: 'purchased' | 'restored' | 'cancelled' | 'pending' | 'empty';
     transactions: AppleTransaction[];
+}
+
+interface SubscriptionContextProduct {
+    productId: string;
+    subscriptionTypes?: string[];
 }
 
 interface SubscriptionContext {
     enabled: boolean;
     loginRequired: boolean;
-    products: { productId: string }[];
+    products: SubscriptionContextProduct[];
     allowedEnvironments: AppleEnvironment[];
+}
+
+interface AppleStoreProductReply {
+    id: string;
+    displayPrice: string;
 }
 
 interface TransactionDelivery {
@@ -59,6 +76,20 @@ interface TransactionDelivery {
     deliveryStatus: 'DELIVERED' | 'WITHHELD';
     finishAllowed: boolean;
 }
+
+const matchProductPlan = (product: SubscriptionContextProduct): AppleSubscriptionPlan | undefined => {
+    const types = Array.isArray(product.subscriptionTypes) ? product.subscriptionTypes : [];
+    const hasCloud = types.includes('RMP_CLOUD');
+    const hasExport = types.includes('RMP_EXPORT');
+    if (hasCloud && hasExport) return 'ultimate';
+    if (hasCloud) return 'cloud';
+    if (hasExport) return 'export';
+    const id = product.productId.toLowerCase();
+    if (id.includes('ultimate')) return 'ultimate';
+    if (id.includes('cloud')) return 'cloud';
+    if (id.includes('export')) return 'export';
+    return undefined;
+};
 
 class SubscriptionRateLimitError extends Error {
     constructor() {
@@ -130,10 +161,64 @@ const loadContext = async (store: RootStore, bridge: AppleSubscriptionBridge, as
     }
     return {
         userId: id,
+        products: context.products,
         productIDs,
         configuration,
         allowedEnvironments: [configuration.environment],
     };
+};
+
+export const loadAppleProducts = async (
+    store: RootStore
+): Promise<Partial<Record<AppleSubscriptionPlan, ApplePlanProduct>>> => {
+    const bridge = getAppleSubscriptionBridge();
+    const { isLoggedIn, token } = store.getState().account;
+    const response = await apiFetch(
+        API_ENDPOINT.APPLE_IAP_CONTEXT,
+        { signal: AbortSignal.timeout(15000) },
+        isLoggedIn ? token : undefined
+    );
+    if (!response.ok) return {};
+    const context = (await response.json().catch(() => null)) as SubscriptionContext | null;
+    if (!context?.enabled || !Array.isArray(context.products) || !context.products.length) return {};
+
+    const productIDs: string[] = [];
+    const planProducts: Partial<Record<AppleSubscriptionPlan, ApplePlanProduct>> = {};
+    for (const product of context.products) {
+        if (typeof product.productId !== 'string' || !product.productId.trim()) continue;
+        productIDs.push(product.productId);
+        const plan = matchProductPlan(product);
+        if (plan && !planProducts[plan]) planProducts[plan] = { productId: product.productId };
+    }
+    if (!productIDs.length) return {};
+
+    try {
+        const reply = (await bridge.postMessage({ type: 'products', productIDs })) as {
+            products?: unknown;
+        } | null;
+        if (Array.isArray(reply?.products)) {
+            const prices = new Map<string, string>();
+            for (const item of reply.products) {
+                if (
+                    item &&
+                    typeof item === 'object' &&
+                    typeof (item as AppleStoreProductReply).id === 'string' &&
+                    typeof (item as AppleStoreProductReply).displayPrice === 'string' &&
+                    (item as AppleStoreProductReply).displayPrice
+                ) {
+                    prices.set((item as AppleStoreProductReply).id, (item as AppleStoreProductReply).displayPrice);
+                }
+            }
+            for (const plan of Object.keys(planProducts) as AppleSubscriptionPlan[]) {
+                const entry = planProducts[plan];
+                const displayPrice = entry ? prices.get(entry.productId) : undefined;
+                if (entry && displayPrice) entry.displayPrice = displayPrice;
+            }
+        }
+    } catch (error) {
+        logger.warn('Could not load App Store product prices:', error);
+    }
+    return planProducts;
 };
 
 const isTransaction = (value: unknown): value is AppleTransaction => {
@@ -212,25 +297,56 @@ const deliverTransactions = async (store: RootStore, userId: number, transaction
 
 let purchaseInProgress = false;
 
-export const purchaseAppleSubscription = async (store: RootStore): Promise<PurchaseResult['status']> => {
+export const purchaseAppleSubscription = async (
+    store: RootStore,
+    plan?: AppleSubscriptionPlan
+): Promise<'purchased' | 'cancelled' | 'pending'> => {
     if (purchaseInProgress) return 'cancelled';
     purchaseInProgress = true;
     try {
         const bridge = getAppleSubscriptionBridge();
-        const { userId, configuration, ...context } = await loadContext(store, bridge);
+        const { userId, configuration, products, productIDs, allowedEnvironments } = await loadContext(store, bridge);
         assertAccount(store, userId);
+        const productID = plan
+            ? products.find(product => matchProductPlan(product) === plan)?.productId
+            : productIDs[0];
+        if (!productID) throw new SubscriptionUnavailableError();
         const result = (await bridge.postMessage({
             type: 'purchase',
-            ...context,
-            language: rmgRuntime.getLanguage(),
+            productID,
+            allowedEnvironments,
         })) as PurchaseResult;
-        if (!result || !['purchased', 'restored', 'cancelled', 'pending'].includes(result.status)) {
+        if (!result || !['purchased', 'cancelled', 'pending'].includes(result.status)) {
             throw new Error('Unable to open App Store subscriptions.');
         }
         if (result.status === 'cancelled' || result.status === 'pending') return result.status;
-        const transactions = validateTransactions(result.transactions, configuration.environment, context.productIDs);
+        const transactions = validateTransactions(result.transactions, configuration.environment, [productID]);
         await deliverTransactions(store, userId, transactions);
-        return result.status;
+        return 'purchased';
+    } finally {
+        purchaseInProgress = false;
+    }
+};
+
+export const restoreAppleSubscriptions = async (store: RootStore): Promise<'restored' | 'empty'> => {
+    if (purchaseInProgress) return 'empty';
+    purchaseInProgress = true;
+    try {
+        const bridge = getAppleSubscriptionBridge();
+        const { userId, configuration, productIDs, allowedEnvironments } = await loadContext(store, bridge);
+        assertAccount(store, userId);
+        const result = (await bridge.postMessage({
+            type: 'restore',
+            productIDs,
+            allowedEnvironments,
+        })) as PurchaseResult;
+        if (!result || !['restored', 'empty'].includes(result.status)) {
+            throw new Error('Unable to restore App Store purchases.');
+        }
+        if (result.status === 'empty' || !result.transactions?.length) return 'empty';
+        const transactions = validateTransactions(result.transactions, configuration.environment, productIDs);
+        await deliverTransactions(store, userId, transactions);
+        return 'restored';
     } finally {
         purchaseInProgress = false;
     }

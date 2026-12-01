@@ -97,13 +97,20 @@ describe('RedeemModal App Store subscription entry', () => {
         });
         vi.spyOn(rmgRuntime, 'getInstance').mockReturnValue('AppStore');
         vi.spyOn(rmgRuntime, 'postEvent').mockImplementation(() => {});
-        postMessage
-            .mockReset()
-            .mockImplementation(async message =>
-                message.type === 'configuration'
-                    ? { channel: 'stable', environment: 'PRODUCTION' }
-                    : { status: 'cancelled', transactions: [] }
-            );
+        postMessage.mockReset().mockImplementation(async message => {
+            if (message.type === 'products') {
+                return {
+                    products: [
+                        { id: 'nr_rmp_ultimate', displayPrice: '$8.99' },
+                        { id: 'nr_rmp_cloud', displayPrice: '$4.99' },
+                        { id: 'nr_rmp_export', displayPrice: '$5.99' },
+                    ],
+                };
+            }
+            if (message.type === 'configuration') return { channel: 'stable', environment: 'PRODUCTION' };
+            if (message.type === 'restore') return { status: 'empty', transactions: [] };
+            return { status: 'cancelled', transactions: [] };
+        });
         vi.mocked(apiFetch)
             .mockReset()
             .mockResolvedValue({
@@ -114,9 +121,9 @@ describe('RedeemModal App Store subscription entry', () => {
                     loginRequired: false,
                     allowedEnvironments: ['PRODUCTION'],
                     products: [
-                        { productId: 'nr_rmp_ultimate' },
-                        { productId: 'nr_rmp_cloud' },
-                        { productId: 'nr_rmp_export' },
+                        { productId: 'nr_rmp_ultimate', subscriptionTypes: ['RMP_CLOUD', 'RMP_EXPORT'] },
+                        { productId: 'nr_rmp_cloud', subscriptionTypes: ['RMP_CLOUD'] },
+                        { productId: 'nr_rmp_export', subscriptionTypes: ['RMP_EXPORT'] },
                     ],
                 }),
             } as Response);
@@ -128,7 +135,7 @@ describe('RedeemModal App Store subscription entry', () => {
         vi.restoreAllMocks();
     });
 
-    it('keeps the latest subscription comparison and replaces only the acquisition area with Apple IAP', async () => {
+    it('keeps the latest subscription comparison, shows localized prices per year, and supports direct purchase and restore', async () => {
         const initial = createTestStore().getState();
         const store = createTestStore({
             account: { ...initial.account, isLoggedIn: true, id: 7, token: 'account-token' },
@@ -155,20 +162,37 @@ describe('RedeemModal App Store subscription entry', () => {
         expect(screen.queryByRole('button', { name: 'Redeem' })).not.toBeInTheDocument();
         expect(screen.queryByText('Already have a code?')).not.toBeInTheDocument();
 
-        const subscribe = screen.getByRole('button', { name: 'Subscribe with App Store' });
-        fireEvent.click(subscribe);
-        fireEvent.click(subscribe);
+        const ultimateButton = await screen.findByRole('button', { name: /Ultimate.*\$8\.99\/year/ });
+        expect(screen.getByRole('button', { name: /Proceed Signal.*\$4\.99\/year/ })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: /Stop and Proceed.*\$5\.99\/year/ })).toBeInTheDocument();
+        const restoreButton = screen.getByRole('button', { name: 'Restore Purchases' });
+        expect(restoreButton).toBeInTheDocument();
+
+        fireEvent.click(ultimateButton);
+        fireEvent.click(ultimateButton);
         await waitFor(() =>
             expect(postMessage).toHaveBeenCalledWith({
                 type: 'purchase',
-                productIDs: ['nr_rmp_ultimate', 'nr_rmp_cloud', 'nr_rmp_export'],
-                language: rmgRuntime.getLanguage(),
+                productID: 'nr_rmp_ultimate',
                 allowedEnvironments: ['PRODUCTION'],
             })
         );
-        await waitFor(() => expect(screen.getByRole('button', { name: 'Subscribe with App Store' })).toBeEnabled());
+        await waitFor(() => expect(ultimateButton).toBeEnabled());
         expect(onClose).not.toHaveBeenCalled();
-        expect(apiFetch).toHaveBeenCalledTimes(1);
+
+        fireEvent.click(restoreButton);
+        await waitFor(() =>
+            expect(postMessage).toHaveBeenCalledWith({
+                type: 'restore',
+                productIDs: ['nr_rmp_ultimate', 'nr_rmp_cloud', 'nr_rmp_export'],
+                allowedEnvironments: ['PRODUCTION'],
+            })
+        );
+        await waitFor(() => expect(store.getState().notification.notifications).toHaveLength(1));
+        expect(store.getState().notification.notifications[0]).toMatchObject({
+            type: 'info',
+            message: 'No purchases to restore.',
+        });
     });
 
     it('retains external links and the redemption input on web builds', () => {
@@ -184,9 +208,10 @@ describe('RedeemModal App Store subscription entry', () => {
         expect(screen.getByRole('link', { name: /Community Reviews/ })).toBeInTheDocument();
         expect(screen.getByRole('textbox', { name: 'CDKey' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Subscribe with App Store' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Restore Purchases' })).not.toBeInTheDocument();
     });
 
-    it('keeps mobile plan controls with the title while switching the comparison column', () => {
+    it('keeps mobile plan controls with the title while switching the comparison column and App Store price button', async () => {
         vi.spyOn(window, 'matchMedia').mockImplementation(query => ({
             media: query,
             matches: query === '(max-width: 900px)',
@@ -197,7 +222,11 @@ describe('RedeemModal App Store subscription entry', () => {
             removeEventListener: vi.fn(),
             dispatchEvent: vi.fn(),
         }));
-        render(<RedeemModal opened onClose={vi.fn()} />);
+        const initial = createTestStore().getState();
+        const store = createTestStore({
+            account: { ...initial.account, isLoggedIn: true, id: 7, token: 'account-token' },
+        });
+        render(<RedeemModal opened onClose={vi.fn()} />, { store });
 
         const dialog = screen.getByRole('dialog', { name: /^Find your way to create/ });
         const title = within(dialog).getByRole('heading', { name: /^Find your way to create/ });
@@ -210,6 +239,8 @@ describe('RedeemModal App Store subscription entry', () => {
         expect(within(comparison).getAllByRole('columnheader')).toHaveLength(2);
         expect(within(plans).getByRole('button', { name: 'Proceed Signal' })).toHaveAttribute('aria-pressed', 'true');
         expect(within(comparison).getByRole('columnheader', { name: /Drawing & cloud sync/ })).toBeVisible();
+        expect(await screen.findByRole('button', { name: '$4.99/year' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Restore Purchases' })).toBeInTheDocument();
 
         fireEvent.click(within(plans).getByRole('button', { name: 'Ultimate' }));
 
@@ -220,6 +251,20 @@ describe('RedeemModal App Store subscription entry', () => {
         expect(
             within(comparison).queryByRole('columnheader', { name: /Drawing & cloud sync/ })
         ).not.toBeInTheDocument();
+
+        fireEvent.click(screen.getByRole('button', { name: '$8.99/year' }));
+        await waitFor(() =>
+            expect(postMessage).toHaveBeenCalledWith({
+                type: 'purchase',
+                productID: 'nr_rmp_ultimate',
+                allowedEnvironments: ['PRODUCTION'],
+            })
+        );
+
+        fireEvent.click(within(plans).getByRole('button', { name: 'Free' }));
+        const freeButtons = screen.getAllByRole('button', { name: 'Free' });
+        expect(freeButtons).toHaveLength(2);
+        expect(freeButtons[1]).toBeDisabled();
     });
 
     it('keeps the dialog open and reports a native bridge failure', async () => {
@@ -230,7 +275,7 @@ describe('RedeemModal App Store subscription entry', () => {
         const onClose = vi.fn();
         postMessage.mockRejectedValue(new Error('Store unavailable'));
         render(<RedeemModal opened onClose={onClose} />, { store });
-        fireEvent.click(screen.getByRole('button', { name: 'Subscribe with App Store' }));
+        fireEvent.click(screen.getByRole('button', { name: /Proceed Signal/ }));
         await waitFor(() => expect(store.getState().notification.notifications).toHaveLength(1));
         expect(store.getState().notification.notifications[0]).toMatchObject({
             type: 'error',

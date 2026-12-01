@@ -10,7 +10,14 @@ import { addNotification } from '../../redux/notification/notification-slice';
 import { apiFetch, AppleStoreError } from '../../util/api';
 import { API_ENDPOINT } from '../../util/constants';
 import rmgRuntime from '@railmapgen/rmg-runtime';
-import { purchaseAppleSubscription, SUBSCRIPTION_REDEEMED } from '../../util/subscription-redemption';
+import {
+    ApplePlanProduct,
+    AppleSubscriptionPlan,
+    loadAppleProducts,
+    purchaseAppleSubscription,
+    restoreAppleSubscriptions,
+    SUBSCRIPTION_REDEEMED,
+} from '../../util/subscription-redemption';
 
 const guideColors = {
     surface: 'light-dark(#ffffff, #1c212b)',
@@ -32,15 +39,44 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
     const [CDKey, setCDKey] = React.useState('');
     const [isRedeeming, setIsRedeeming] = React.useState(false);
     const redeeming = React.useRef(false);
-    const [isOpeningAppleStore, setIsOpeningAppleStore] = React.useState(false);
-    const openingAppleStore = React.useRef(false);
+    const [appleProducts, setAppleProducts] = React.useState<Partial<Record<AppleSubscriptionPlan, ApplePlanProduct>>>(
+        {}
+    );
+    const [purchasingPlan, setPurchasingPlan] = React.useState<AppleSubscriptionPlan | null>(null);
+    const [isRestoringApple, setIsRestoringApple] = React.useState(false);
+    const appleActionInProgress = React.useRef(false);
 
-    const handleAppleSubscription = async () => {
-        if (openingAppleStore.current || !isLoggedIn) return;
-        openingAppleStore.current = true;
-        setIsOpeningAppleStore(true);
+    React.useEffect(() => {
+        if (!opened || !isAppStore) return;
+        let cancelled = false;
+        void loadAppleProducts(store)
+            .then(products => {
+                if (!cancelled) setAppleProducts(products);
+            })
+            .catch(() => {});
+        return () => {
+            cancelled = true;
+        };
+    }, [opened, isAppStore, isLoggedIn, store]);
+
+    const showAppleError = (error: unknown, fallback: string) => {
+        const message = t(error instanceof Error ? error.message : fallback);
+        dispatch(
+            addNotification({
+                title: t('App Store subscription'),
+                message: error instanceof AppleStoreError ? `${message} (${error.diagnosticSummary})` : message,
+                type: 'error',
+                duration: 9000,
+            })
+        );
+    };
+
+    const handleAppleSubscription = async (plan: AppleSubscriptionPlan) => {
+        if (appleActionInProgress.current || !isLoggedIn) return;
+        appleActionInProgress.current = true;
+        setPurchasingPlan(plan);
         try {
-            const status = await purchaseAppleSubscription(store);
+            const status = await purchaseAppleSubscription(store, plan);
             if (status === 'pending') {
                 dispatch(
                     addNotification({
@@ -51,20 +87,38 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                     })
                 );
             }
-            if (status === 'purchased' || status === 'restored') onClose();
+            if (status === 'purchased') onClose();
         } catch (error) {
-            const message = t(error instanceof Error ? error.message : 'Unable to open App Store subscriptions.');
-            dispatch(
-                addNotification({
-                    title: t('App Store subscription'),
-                    message: error instanceof AppleStoreError ? `${message} (${error.diagnosticSummary})` : message,
-                    type: 'error',
-                    duration: 9000,
-                })
-            );
+            showAppleError(error, 'Unable to open App Store subscriptions.');
         } finally {
-            openingAppleStore.current = false;
-            setIsOpeningAppleStore(false);
+            appleActionInProgress.current = false;
+            setPurchasingPlan(null);
+        }
+    };
+
+    const handleAppleRestore = async () => {
+        if (appleActionInProgress.current || !isLoggedIn) return;
+        appleActionInProgress.current = true;
+        setIsRestoringApple(true);
+        try {
+            const status = await restoreAppleSubscriptions(store);
+            if (status === 'restored') {
+                onClose();
+            } else {
+                dispatch(
+                    addNotification({
+                        title: t('App Store subscription'),
+                        message: t('No purchases to restore.'),
+                        type: 'info',
+                        duration: 9000,
+                    })
+                );
+            }
+        } catch (error) {
+            showAppleError(error, 'Unable to restore App Store purchases.');
+        } finally {
+            appleActionInProgress.current = false;
+            setIsRestoringApple(false);
         }
     };
     const [selectedPlan, setSelectedPlan] = React.useState(1);
@@ -251,6 +305,23 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
             setIsRedeeming(false);
         }
     };
+
+    const paidPlans = plans.filter(
+        (plan): plan is (typeof plans)[number] & { tone: AppleSubscriptionPlan } => plan.tone !== 'free'
+    );
+    const currentPlan = plans[selectedPlan];
+    const getApplePriceLabel = (plan: AppleSubscriptionPlan) => {
+        const displayPrice = appleProducts[plan]?.displayPrice;
+        return displayPrice ? t('{{price}}/year', { price: displayPrice }) : t('Subscribe with App Store');
+    };
+    const applePrimaryButtonVars = () => ({
+        root: {
+            '--button-bg': 'light-dark(#344c68, #86a9d1)',
+            '--button-hover': 'light-dark(#263c56, #86a9d1)',
+            '--button-color': 'light-dark(#ffffff, #15263b)',
+            '--button-hover-color': 'light-dark(#ffffff, #15263b)',
+        },
+    });
 
     return (
         <Modal.Root
@@ -619,26 +690,103 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                         {t('SubscriptionGuide.methods')}
                     </h3>
                     {isAppStore ? (
-                        <Button
-                            type="button"
-                            fullWidth
-                            data-autofocus
-                            size="md"
-                            radius="md"
-                            loading={isOpeningAppleStore}
-                            onClick={handleAppleSubscription}
-                            style={{ minHeight: 44 }}
-                            vars={() => ({
-                                root: {
-                                    '--button-bg': 'light-dark(#344c68, #86a9d1)',
-                                    '--button-hover': 'light-dark(#263c56, #86a9d1)',
-                                    '--button-color': 'light-dark(#ffffff, #15263b)',
-                                    '--button-hover-color': 'light-dark(#ffffff, #15263b)',
-                                },
-                            })}
-                        >
-                            {t('Subscribe with App Store')}
-                        </Button>
+                        <div>
+                            {isMobile ? (
+                                currentPlan.tone === 'free' ? (
+                                    <Button
+                                        type="button"
+                                        fullWidth
+                                        disabled
+                                        size="md"
+                                        radius="md"
+                                        style={{ minHeight: 44 }}
+                                    >
+                                        {t('SubscriptionGuide.free')}
+                                    </Button>
+                                ) : (
+                                    <Button
+                                        type="button"
+                                        fullWidth
+                                        data-autofocus
+                                        size="md"
+                                        radius="md"
+                                        loading={purchasingPlan === currentPlan.tone}
+                                        disabled={
+                                            isRestoringApple ||
+                                            (purchasingPlan !== null && purchasingPlan !== currentPlan.tone)
+                                        }
+                                        onClick={() =>
+                                            handleAppleSubscription(currentPlan.tone as AppleSubscriptionPlan)
+                                        }
+                                        style={{ minHeight: 44 }}
+                                        vars={applePrimaryButtonVars}
+                                    >
+                                        {getApplePriceLabel(currentPlan.tone)}
+                                    </Button>
+                                )
+                            ) : (
+                                <div
+                                    style={{
+                                        display: 'grid',
+                                        gridTemplateColumns: 'repeat(3, minmax(0, 1fr))',
+                                        gap: 12,
+                                    }}
+                                >
+                                    {paidPlans.map(plan => (
+                                        <Button
+                                            key={plan.tone}
+                                            type="button"
+                                            fullWidth
+                                            data-autofocus={plan.tone === 'cloud' ? true : undefined}
+                                            size="md"
+                                            radius="md"
+                                            loading={purchasingPlan === plan.tone}
+                                            disabled={
+                                                isRestoringApple ||
+                                                (purchasingPlan !== null && purchasingPlan !== plan.tone)
+                                            }
+                                            onClick={() => handleAppleSubscription(plan.tone)}
+                                            style={{ minHeight: 52, height: 'auto', paddingBlock: 8 }}
+                                            vars={applePrimaryButtonVars}
+                                        >
+                                            <span
+                                                style={{
+                                                    display: 'flex',
+                                                    flexDirection: 'column',
+                                                    alignItems: 'center',
+                                                    lineHeight: 1.35,
+                                                }}
+                                            >
+                                                <span style={{ fontSize: 12, fontWeight: 500, opacity: 0.88 }}>
+                                                    {plan.name}
+                                                </span>
+                                                <span style={{ fontSize: 14, fontWeight: 700 }}>
+                                                    {getApplePriceLabel(plan.tone)}
+                                                </span>
+                                            </span>
+                                        </Button>
+                                    ))}
+                                </div>
+                            )}
+                            <Button
+                                type="button"
+                                fullWidth
+                                variant="default"
+                                size="xs"
+                                radius="md"
+                                loading={isRestoringApple}
+                                disabled={purchasingPlan !== null}
+                                onClick={handleAppleRestore}
+                                style={{
+                                    marginTop: 10,
+                                    color: guideColors.muted,
+                                    borderColor: guideColors.border,
+                                    background: guideColors.surface,
+                                }}
+                            >
+                                {t('Restore Purchases')}
+                            </Button>
+                        </div>
                     ) : (
                         <>
                             <div
