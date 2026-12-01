@@ -130,25 +130,29 @@ describe('subscription redemption entry', () => {
     });
 });
 
+const productIDs = ['nr_rmp_ultimate', 'nr_rmp_cloud', 'nr_rmp_export'];
 const context = {
     enabled: true,
-    claimRequired: false,
+    loginRequired: false,
     allowedEnvironments: ['PRODUCTION'],
-    subscriptionGroupId: '22559988',
-    products: [{ productId: 'subscription_ultimate' }],
+    products: productIDs.map(productId => ({ productId })),
 };
 const transaction = {
     id: 'local-restored-transaction',
-    productID: 'subscription_ultimate',
+    productID: 'nr_rmp_ultimate',
     signedTransaction: 'signed.transaction.proof',
     environment: 'PRODUCTION',
 };
 const delivery = {
+    purchaseId: 'purchase-uuid',
     transactionId: 'canonical-server-transaction',
+    productId: 'nr_rmp_ultimate',
     environment: 'PRODUCTION',
-    claimRequired: false,
-    finishAllowed: true,
     deliveryStatus: 'DELIVERED',
+    isNewDelivery: true,
+    bonusStatus: 'NOT_ELIGIBLE',
+    financialStatus: 'PAID',
+    finishAllowed: true,
 };
 const stableConfiguration = { channel: 'stable', environment: 'PRODUCTION' };
 const subscriptions = [{ type: 'RMP_CLOUD', expires: '2099-01-01T00:00:00Z' }];
@@ -214,7 +218,7 @@ describe('Apple subscription purchase and delivery', () => {
         expect(postMessage).not.toHaveBeenCalled();
     });
 
-    it.each([{ enabled: false }, { claimRequired: true }, { subscriptionGroupId: null }, { products: [] }])(
+    it.each([{ enabled: false }, { loginRequired: true }, { loginRequired: undefined }, { products: [] }])(
         'does not open a purchase when the server context is unavailable: %j',
         async unavailable => {
             vi.mocked(apiFetch).mockResolvedValue(response({ ...context, ...unavailable }));
@@ -269,8 +273,7 @@ describe('Apple subscription purchase and delivery', () => {
             await expect(purchaseAppleSubscription(createLoggedInStore())).resolves.toBe('purchased');
             expect(postMessage).toHaveBeenCalledWith({
                 type: 'purchase',
-                productIDs: ['subscription_ultimate'],
-                subscriptionGroupID: '22559988',
+                productIDs,
                 language: rmgRuntime.getLanguage(),
                 allowedEnvironments: ['SANDBOX'],
             });
@@ -304,8 +307,7 @@ describe('Apple subscription purchase and delivery', () => {
         await expect(purchaseAppleSubscription(createLoggedInStore())).resolves.toBe('purchased');
         expect(postMessage).toHaveBeenCalledWith({
             type: 'purchase',
-            productIDs: ['subscription_ultimate'],
-            subscriptionGroupID: '22559988',
+            productIDs,
             language: rmgRuntime.getLanguage(),
             allowedEnvironments: [environment],
         });
@@ -415,8 +417,7 @@ describe('Apple subscription purchase and delivery', () => {
         await waitFor(() => expect(completeVerification).toBeTypeOf('function'));
         expect(postMessage).toHaveBeenCalledWith({
             type: 'purchase',
-            productIDs: ['subscription_ultimate'],
-            subscriptionGroupID: '22559988',
+            productIDs,
             language: rmgRuntime.getLanguage(),
             allowedEnvironments: ['PRODUCTION'],
         });
@@ -440,8 +441,8 @@ describe('Apple subscription purchase and delivery', () => {
 
     it.each([
         [503, { message: 'Purchase processing is temporarily unavailable' }],
-        [409, { message: 'This subscription belongs to another account' }],
-        [200, { ...delivery, finishAllowed: false, claimRequired: true }],
+        [409, { message: 'This purchase belongs to another account' }],
+        [200, { ...delivery, finishAllowed: false }],
     ])('leaves transactions unfinished when verification cannot deliver (HTTP %s)', async (status, body) => {
         vi.mocked(apiFetch).mockImplementation(async endpoint =>
             endpoint === API_ENDPOINT.APPLE_IAP_CONTEXT ? response(context) : response(body, status)
@@ -455,10 +456,11 @@ describe('Apple subscription purchase and delivery', () => {
 
     it.each([
         { environment: 'SANDBOX' },
-        { claimRequired: true },
-        { claimRequired: undefined },
+        { finishAllowed: false },
+        { finishAllowed: undefined },
         { deliveryStatus: 'UNCLAIMED' },
         { deliveryStatus: 'ACCOUNT_BOUND' },
+        { deliveryStatus: undefined },
     ])('does not finish an inconsistent delivery response: %j', async invalid => {
         vi.mocked(apiFetch).mockImplementation(async endpoint =>
             endpoint === API_ENDPOINT.APPLE_IAP_CONTEXT ? response(context) : response({ ...delivery, ...invalid })
@@ -469,11 +471,11 @@ describe('Apple subscription purchase and delivery', () => {
         expect(rmgRuntime.postEvent).not.toHaveBeenCalled();
     });
 
-    it('finishes delivered purchases while renewal bonus verification remains pending', async () => {
+    it('finishes delivered purchases with an immediate renewal bonus', async () => {
         vi.mocked(apiFetch).mockImplementation(async endpoint => {
             if (endpoint === API_ENDPOINT.APPLE_IAP_CONTEXT) return response(context);
             if (endpoint === API_ENDPOINT.APPLE_IAP_TRANSACTIONS) {
-                return response({ ...delivery, bonusStatus: 'PENDING', financialStatus: 'PAID' });
+                return response({ ...delivery, bonusStatus: 'GRANTED', financialStatus: 'PAID' });
             }
             return response({ subscriptions });
         });
@@ -912,7 +914,7 @@ describe('Apple subscription purchase and delivery', () => {
                 await waitFor(() => expect(rmgRuntime.postEvent).toHaveBeenCalledOnce());
                 expect(postMessage).toHaveBeenCalledWith({
                     type: 'recover',
-                    productIDs: ['subscription_ultimate'],
+                    productIDs,
                     allowedEnvironments: [environment],
                 });
                 expect(postMessage).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'purchase' }));
@@ -940,7 +942,7 @@ describe('Apple subscription purchase and delivery', () => {
             await waitFor(() => expect(logger.warn).toHaveBeenCalledOnce());
             expect(postMessage).toHaveBeenCalledWith({
                 type: 'recover',
-                productIDs: ['subscription_ultimate'],
+                productIDs,
                 allowedEnvironments: ['SANDBOX'],
             });
             expect(apiFetch).toHaveBeenCalledTimes(1);
@@ -982,7 +984,7 @@ describe('Apple subscription purchase and delivery', () => {
             await waitFor(() => expect(rmgRuntime.postEvent).toHaveBeenCalledOnce());
             expect(postMessage.mock.calls.filter(([message]) => message.type === 'configuration')).toHaveLength(1);
             expect(postMessage.mock.calls.filter(([message]) => message.type === 'recover')).toEqual([
-                [{ type: 'recover', productIDs: ['subscription_ultimate'], allowedEnvironments: ['SANDBOX'] }],
+                [{ type: 'recover', productIDs, allowedEnvironments: ['SANDBOX'] }],
             ]);
             expect(postMessage).toHaveBeenLastCalledWith({ type: 'finish', transactionIDs: [transaction.id] });
         } finally {

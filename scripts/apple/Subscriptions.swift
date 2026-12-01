@@ -143,7 +143,7 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         updatesTask = Task { [weak self] in
             for await result in StoreKit.Transaction.updates {
                 guard let self, case .verified(let transaction) = result,
-                      transaction.productType == .autoRenewable else { continue }
+                      transaction.productType == .nonRenewable else { continue }
                 self.publishTransactionHint()
             }
         }
@@ -172,7 +172,7 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
             Task {
                 for await result in StoreKit.Transaction.unfinished {
                     guard case .verified(let transaction) = result,
-                          transaction.productType == .autoRenewable else { continue }
+                          transaction.productType == .nonRenewable else { continue }
                     replyHandler(["hasPendingTransactions": true], nil)
                     return
                 }
@@ -202,14 +202,7 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
                     var transactions = [String: [String: String]]()
                     for await result in StoreKit.Transaction.unfinished {
                         guard case .verified(let transaction) = result,
-                              transaction.productType == .autoRenewable,
-                              requested.contains(transaction.productID),
-                              subscriptionEnvironment(transaction.environment) == environment else { continue }
-                        transactions[String(transaction.id)] = transactionPayload(transaction, result.jwsRepresentation)
-                    }
-                    for await result in StoreKit.Transaction.currentEntitlements {
-                        guard case .verified(let transaction) = result,
-                              transaction.productType == .autoRenewable,
+                              transaction.productType == .nonRenewable,
                               requested.contains(transaction.productID),
                               subscriptionEnvironment(transaction.environment) == environment else { continue }
                         transactions[String(transaction.id)] = transactionPayload(transaction, result.jwsRepresentation)
@@ -278,12 +271,12 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
             return
         }
         guard let productIDs = body["productIDs"] as? [String], !productIDs.isEmpty,
-              let groupID = (body["subscriptionGroupID"] as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
-              !groupID.isEmpty,
               productIDs.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
             replySubscriptionError("No App Store subscription products have been configured.", code: 3, reply: reply)
             return
         }
+        var seen = Set<String>()
+        let orderedProductIDs = productIDs.filter { seen.insert($0).inserted }
         preparingPurchase = true
         Task { [self] in
             defer { preparingPurchase = false }
@@ -291,7 +284,7 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
                 let environment = try await authorizeEnvironment(body, refreshOnFailure: true)
                 startTransactionUpdates()
                 let session = RMTSubscriptionPresentation(
-                    productIDs: Array(Set(productIDs)).sorted(), groupID: groupID,
+                    productIDs: orderedProductIDs,
                     language: body["language"] as? String,
                     environment: environment
                 ) { [weak self] response, error in
@@ -315,7 +308,7 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
 @MainActor
 private final class RMTSubscriptionPresentation: NSObject, ObservableObject {
     let productIDs: [String]
-    let groupID: String
+    private(set) var products: [Product] = []
     let language: String
     let labels: SubscriptionLabels
     let environment: String
@@ -334,11 +327,10 @@ private final class RMTSubscriptionPresentation: NSObject, ObservableObject {
     #endif
 
     init(
-        productIDs: [String], groupID: String, language: String?, environment: String,
+        productIDs: [String], language: String?, environment: String,
         completion: @escaping ([String: Any]?, Error?) -> Void
     ) {
         self.productIDs = productIDs
-        self.groupID = groupID
         self.language = SubscriptionLabels.supportedLanguage(language)
         self.labels = SubscriptionLabels(language: self.language)
         self.environment = environment
@@ -347,11 +339,14 @@ private final class RMTSubscriptionPresentation: NSObject, ObservableObject {
 
     func present(from webView: WKWebView) async {
         do {
-            let products = try await Product.products(for: productIDs)
-            guard Set(products.map(\.id)) == Set(productIDs),
-                  products.allSatisfy({ $0.type == .autoRenewable && $0.subscription?.subscriptionGroupID == groupID }) else {
+            let fetched = try await Product.products(for: productIDs)
+            let byID = Dictionary(fetched.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let ordered = productIDs.compactMap { byID[$0] }
+            guard ordered.count == productIDs.count,
+                  ordered.allSatisfy({ $0.type == .nonRenewable }) else {
                 throw SubscriptionError.unavailableProducts
             }
+            products = ordered
             #if os(iOS)
             guard var presenter = webView.window?.rootViewController else {
                 throw SubscriptionError.unavailableWindow
@@ -442,7 +437,7 @@ private final class RMTSubscriptionPresentation: NSObject, ObservableObject {
     }
 
     private func accepts(_ transaction: StoreKit.Transaction) -> Bool {
-        transaction.productType == .autoRenewable &&
+        transaction.productType == .nonRenewable &&
             subscriptionEnvironment(transaction.environment) == environment &&
             productIDs.contains(transaction.productID)
     }
@@ -523,7 +518,7 @@ private enum SubscriptionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unavailableProducts:
-            return "The configured App Store subscriptions are unavailable or do not belong to one subscription group."
+            return "The configured App Store in-app purchases are unavailable."
         case .unavailableWindow:
             return "The application window is not ready to show App Store subscriptions."
         case .unverifiedEnvironment:
@@ -567,8 +562,7 @@ private struct RMTSubscriptionView: View {
                     .disabled(session.busy)
             }
             .padding()
-            SubscriptionStoreView(productIDs: session.productIDs)
-                .storeButton(.hidden, for: .restorePurchases, .cancellation)
+            StoreView(products: session.products)
                 .onInAppPurchaseStart { _ in session.busy = true }
                 .onInAppPurchaseCompletion { _, result in session.purchased(result) }
         }

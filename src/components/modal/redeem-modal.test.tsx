@@ -111,10 +111,13 @@ describe('RedeemModal App Store subscription entry', () => {
                 ok: true,
                 json: async () => ({
                     enabled: true,
-                    claimRequired: false,
+                    loginRequired: false,
                     allowedEnvironments: ['PRODUCTION'],
-                    subscriptionGroupId: '22559988',
-                    products: [{ productId: 'subscription_ultimate' }],
+                    products: [
+                        { productId: 'nr_rmp_ultimate' },
+                        { productId: 'nr_rmp_cloud' },
+                        { productId: 'nr_rmp_export' },
+                    ],
                 }),
             } as Response);
     });
@@ -158,8 +161,7 @@ describe('RedeemModal App Store subscription entry', () => {
         await waitFor(() =>
             expect(postMessage).toHaveBeenCalledWith({
                 type: 'purchase',
-                productIDs: ['subscription_ultimate'],
-                subscriptionGroupID: '22559988',
+                productIDs: ['nr_rmp_ultimate', 'nr_rmp_cloud', 'nr_rmp_export'],
                 language: rmgRuntime.getLanguage(),
                 allowedEnvironments: ['PRODUCTION'],
             })

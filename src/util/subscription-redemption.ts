@@ -49,16 +49,14 @@ interface PurchaseResult {
 
 interface SubscriptionContext {
     enabled: boolean;
-    claimRequired: boolean;
-    subscriptionGroupId: string | null;
+    loginRequired: boolean;
     products: { productId: string }[];
     allowedEnvironments: AppleEnvironment[];
 }
 
 interface TransactionDelivery {
     environment: AppleEnvironment;
-    claimRequired: boolean;
-    deliveryStatus: 'DELIVERED' | 'WITHHELD' | 'UNCLAIMED' | 'ACCOUNT_BOUND';
+    deliveryStatus: 'DELIVERED' | 'WITHHELD';
     finishAllowed: boolean;
 }
 
@@ -110,11 +108,11 @@ const loadContext = async (store: RootStore, bridge: AppleSubscriptionBridge, as
     assertCurrent();
     if (response.status === 404) throw new SubscriptionUnavailableError();
     const context: SubscriptionContext = await readResponse(response, store, id);
-    if (!context.enabled || context.claimRequired || !context.subscriptionGroupId || !context.products?.length) {
+    if (!context.enabled || context.loginRequired !== false || !context.products?.length) {
         throw new SubscriptionUnavailableError();
     }
     const productIDs = context.products.map(product => product.productId);
-    if (productIDs.some(productID => typeof productID !== 'string' || !productID)) {
+    if (productIDs.some(productID => typeof productID !== 'string' || !productID.trim())) {
         throw new Error('App Store subscriptions are not available yet. Please try again later.');
     }
     if (
@@ -133,7 +131,6 @@ const loadContext = async (store: RootStore, bridge: AppleSubscriptionBridge, as
     return {
         userId: id,
         productIDs,
-        subscriptionGroupID: context.subscriptionGroupId,
         configuration,
         allowedEnvironments: [configuration.environment],
     };
@@ -186,11 +183,7 @@ const deliverTransactions = async (store: RootStore, userId: number, transaction
             if (result?.environment !== transaction.environment) {
                 throw new Error('The subscription server environment does not match the App Store environment.');
             }
-            if (
-                result.finishAllowed !== true ||
-                result.claimRequired !== false ||
-                !['DELIVERED', 'WITHHELD'].includes(result.deliveryStatus)
-            ) {
+            if (result.finishAllowed !== true || !['DELIVERED', 'WITHHELD'].includes(result.deliveryStatus)) {
                 throw new Error('Your purchase is awaiting verification. Please try restoring purchases later.');
             }
             refreshNeeded = true;
