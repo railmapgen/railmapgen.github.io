@@ -1,28 +1,25 @@
 {
     "CookiesModal": {
         "header": "本网站的 Cookies",
-        "text1": "在 RMG，我们使用 Cookies 来确保本网站及服务可以正常运作。这些 Cookies 是必需的，因此已默认启动。",
+        "text1": "在地铁线路图工具包，我们使用 Cookies 来确保本网站及服务可以正常运作。这些 Cookies 是必需的，因此已默认启用。",
         "text2": "我们也会以 Cookies 的方式：",
         "item1": "分析您的使用模式，用来改进本网站",
         "text3": "这些 Cookies 是可选的。如果您想允许所有可选 Cookies，请选择“接受所有 Cookies”。如果您想禁用 Cookies，请选择“拒绝”。",
         "accept": "接受所有 Cookies",
         "reject": "拒绝"
     },
-
     "FontsSection": {
         "text1": "您的项目使用的下列字体，是从我们的服务器而不是您的设备加载。",
         "text2": "这可能导致非必要的网络流量，如您的连接不稳定，还会造成加载缓慢。",
         "text3": "您可以下载和安装这些开源免费字体，以提升使用体验。",
         "safari": "不适用于 Safari ☹️"
     },
-
     "LocalStorageModal": {
         "text1": "您即将从本地存储中删除 ",
         "text2": " 。这个项目是由 ",
-        "text3": " 创建及使用的。删除它可能导致数据丟失而无法恢复，或使应用程序出现异常。",
+        "text3": " 创建及使用的。删除它可能导致数据丢失而无法恢复，或使应用程序出现异常。",
         "text4": "如果您不确定，或者不是在我们的开发者的指引下操作，请关闭这个对话框。"
     },
-
     "WelcomePage": {
         "subtitle": "从下列工具中选择并创建属于你的线路图吧",
         "rmg": "制作站台门上方那样的单线线路图和乘客信息图。适合清楚展示一条线路的站点、换乘、方向和首末班车等信息。",
@@ -30,15 +27,13 @@
         "rma": "为线路生成报站内容。适合把站点、换乘和方向信息整理成更像真实乘车体验的播报文案。",
         "rsg": "制作地铁站里的导视牌和指示信息。适合生成方向指引、站点信息牌，以及带有北京地铁视觉样式的展示内容。"
     },
-
     "Session expired.": "会话已过期。",
-    "Please log in again.": "请重新登录。",
+    "Please log in again.": "请再次登录。",
     "Error": "错误",
     "Success": "成功",
     "Close": "关闭",
     "Expand": "展开",
     "Collapse": "收起",
-
     "About": "关于",
     "Allow cookies to help improve our website": "允许用 Cookies 帮助改进本网站",
     "Appearance": "外观",
@@ -83,8 +78,8 @@
     "Remove this item": "删除此项目",
     "Resource administrators": "资源管理员",
     "Resource contributors": "资源贡献者",
-    "Restart RMT in this window": "在此窗口重新启动工具包",
-    "RMT Blog": "RMT 博客",
+    "Restart RMT in this window": "在此窗口重新启动地铁线路图工具包",
+    "RMT Blog": "博客",
     "Running": "正在运行",
     "Save": "保存",
     "Select an app to start your own rail map design!": "选择一个应用程序来开始你的线路图设计！",
@@ -93,7 +88,7 @@
     "Switch to": "切换至",
     "System": "跟随系统",
     "Tab": "标签页",
-    "Terms and conditions": "条款与细则",
+    "Terms and conditions": "条款及细则",
     "Tutorial": "教程",
     "Mini Metro Web": "迷你地铁绘制工具",
     "Unable to create your account": "无法创建您的账户",
@@ -114,8 +109,7 @@
     "You cannot open multiple Rail Map Toolkit at the same time. Please close this window.": "您不能同时打开多个地铁线路图工具包，请关闭当前窗口。",
     "Your account is created successfully.": "已成功创建您的账户。",
     "Your password has been reset successfully.": "已成功重置您的密码。",
-    "You're currently viewing a testing environment.": "您正在浏览测试环境。",
-
+    "You're currently viewing a testing environment.": "您正在查看测试环境。",
     "Login status expired.": "登录过期。",
     "Log in / Sign up": "登录 / 注册",
     "Log out": "登出",
@@ -125,7 +119,7 @@
     "Account": "账户",
     "Welcome": "欢迎 ",
     "Forgot password": "忘记密码",
-    "Check your email again!": "检查您的邮箱地址！",
+    "Check your email again!": "请再次检查您的邮箱地址！",
     "Email with reset link is sent to": "重置密码的邮件已发送至",
     "Email": "邮件地址",
     "Send reset link": "发送重置邮件",
@@ -135,7 +129,7 @@
     "Reset password": "重置密码",
     "Back to log in": "返回登录",
     "Log in": "登录",
-    "Create an account": "创建新账号",
+    "Create an account": "创建新账户",
     "Sign up": "注册",
     "The email is not valid!": "邮箱地址不合法",
     "Verification email is sent to": "验证邮件已发送至",
@@ -155,7 +149,7 @@
     "Status": "状态",
     "Last update at": "上次更新于",
     "Delete": "删除",
-    "Sync now": "同步",
+    "Sync now": "立即同步",
     "Sync this slot": "同步此存档",
     "All subscriptions": "所有订阅",
     "Redeem": "兑换",
@@ -177,7 +171,6 @@
     "Community Reviews": "社区审核",
     "CDKey": "兑换码",
     "Enter your CDKey here": "在此输入兑换码",
-
     "Oops! It seems there's a conflict": "哎呀！好像有冲突",
     "The local save is newer than the cloud one. Which one would you like to keep?": "本地存档比云端的新。您想保留哪个版本？",
     "Local save": "本地存档",
@@ -185,7 +178,6 @@
     "Download Local save": "下载本地存档",
     "Replace local with cloud": "用云端存档替换本地",
     "Download Cloud save": "下载云端存档",
-
     "Share work {{index}}": "分享作品 {{index}}",
     "Share this link with others to allow them to view this work.": "分享此链接给他人以查看此作品。",
     "Copied": "已复制",
@@ -195,5 +187,5 @@
     "Delete Share": "删除分享",
     "Create Share Link": "创建分享链接",
     "Please be aware that sharing this link does not create a separate copy of your work. Instead, everyone who opens the link will always see the most up-to-date version. So, if you make changes after sharing the link, those changes will be visible to everyone who has the link.": "请注意，分享此链接不会创建您作品的副本。相反，每个打开链接的人都将始终看到最新版本。因此，如果您在分享链接后进行更改，这些更改将对拥有该链接的每个人可见。",
-    "Link will be valid as long as you have an active subscription. Otherwise, the link will be invalid after 1 day.": "只要您拥有有效订阅，链接便会一直有效。否则，链接将在创建后 1 天内失效。"
+    "Link will be valid as long as you have an active subscription. Otherwise, the link will be invalid after 1 day.": "只要您拥有有效订阅，链接便会一直有效。否则，链接将在 1 天后失效。"
 }

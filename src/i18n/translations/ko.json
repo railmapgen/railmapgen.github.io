@@ -1,28 +1,25 @@
 {
     "CookiesModal": {
         "header": "본 웹사이트의 쿠키",
-        "text1": "RMG에서는 본 웹사이트 및 서비스가 정상적으로 작동하도록 쿠키를 사용합니다. 이러한 쿠키는 필수적이므로 기본적으로 활성화되어 있습니다.",
+        "text1": "철도 노선도 툴킷에서는 본 웹사이트 및 서비스가 정상적으로 작동하도록 쿠키를 사용합니다. 이러한 쿠키는 필수적이므로 기본적으로 활성화되어 있습니다.",
         "text2": "또한 다음과 같은 방식으로 쿠키를 사용합니다.",
-        "item1": "귀하의 사용 패턴을 분석하여 본 웹사이트를 개선합니다.",
+        "item1": "사용 패턴을 분석하여 본 웹사이트를 개선합니다.",
         "text3": "이러한 쿠키는 선택 사항입니다. 모든 선택적 쿠키를 허용하려면 '모든 쿠키 수락'을 선택하십시오. 쿠키를 비활성화하려면 '거부'를 선택하십시오.",
         "accept": "모든 쿠키 수락",
         "reject": "거부"
     },
-
     "FontsSection": {
         "text1": "귀하의 프로젝트에 사용된 다음 글꼴은 귀하의 장치가 아닌 당사 서버에서 로드됩니다.",
         "text2": "이로 인해 불필요한 네트워크 트래픽이 발생하거나 연결이 불안정한 경우 로딩 속도가 느려질 수 있습니다.",
         "text3": "이러한 오픈 소스 무료 글꼴을 다운로드하여 설치하면 사용 환경을 개선할 수 있습니다.",
         "safari": "Safari에는 적용되지 않음 ☹️"
     },
-
     "LocalStorageModal": {
         "text1": "로컬 저장소에서 ",
-        "text2": " 을(를) 삭제하려고 합니다. 이 프로젝트는 ",
+        "text2": "을(를) 삭제하려고 합니다. 이 항목은 ",
         "text3": " 에서 만들고 사용했습니다. 삭제하면 데이터를 복구할 수 없게 되거나 애플리케이션이 오작동할 수 있습니다.",
         "text4": "확실하지 않거나 당사 개발자의 안내 없이 작업하는 경우 이 대화 상자를 닫으십시오."
     },
-
     "WelcomePage": {
         "subtitle": "아래 도구 중에서 선택해 나만의 노선도를 만들어 보세요.",
         "rmg": "승강장 스크린도어 위에 있는 것 같은 단일 노선도와 승객 안내 이미지를 만들 수 있습니다. 한 노선의 역, 환승, 방향, 첫차와 막차 등의 정보를 명확하게 보여주기에 적합합니다.",
@@ -30,7 +27,6 @@
         "rma": "노선의 역 안내 방송 내용을 생성할 수 있습니다. 역, 환승, 방향 정보를 실제 승차 경험에 가까운 방송 문안으로 정리하는 데 적합합니다.",
         "rsg": "지하철역 안의 안내 표지와 방향 안내 정보를 만들 수 있습니다. 방향 안내, 역 정보 표지, 베이징 지하철 시각 스타일의 표시 콘텐츠를 생성하는 데 적합합니다."
     },
-
     "Session expired.": "세션이 만료되었습니다.",
     "Please log in again.": "다시 로그인해주세요.",
     "Error": "오류",
@@ -38,7 +34,6 @@
     "Close": "닫기",
     "Expand": "펼치기",
     "Collapse": "접기",
-
     "About": "정보",
     "Allow cookies to help improve our website": "쿠키를 허용하여 웹사이트 개선에 도움을 주세요",
     "Appearance": "모양",
@@ -113,7 +108,6 @@
     "Your account is created successfully.": "계정이 성공적으로 만들어졌습니다.",
     "Your password has been reset successfully.": "비밀번호가 성공적으로 재설정되었습니다.",
     "You're currently viewing a testing environment.": "현재 테스트 환경을 보고 계십니다.",
-
     "Login status expired.": "로그인 상태가 만료되었습니다.",
     "Log in / Sign up": "로그인 / 회원가입",
     "Log out": "로그아웃",
@@ -126,8 +120,8 @@
     "Check your email again!": "이메일 주소를 다시 확인하세요!",
     "Email with reset link is sent to": "비밀번호 재설정 링크가 포함된 이메일이 다음 주소로 전송되었습니다:",
     "Email": "이메일 주소",
-    "Send reset link": "재설정 이메일 보내기",
-    "Reset link sent": "재설정 이메일 전송됨",
+    "Send reset link": "재설정 링크 보내기",
+    "Reset link sent": "재설정 링크 전송됨",
     "Reset password token": "비밀번호 재설정 토큰",
     "Password": "비밀번호",
     "Reset password": "비밀번호 재설정",
@@ -161,21 +155,20 @@
     "PRO features": "프로 기능",
     "Sync 99 more saves": "추가 99개 저장 파일 동기화",
     "Unlimited master nodes": "마스터 노드 무제한",
-    "Unlimited parallel lines": "평행선 무제한",
+    "Unlimited parallel lines": "평행 선분 무제한",
     "Random station names": "무작위 역 이름",
     "Export super large images": "초대형 이미지 내보내기",
     "Share saves with others": "저장 파일을 다른 사람과 공유",
-    "Sync 50 images": "50개의 사진을 동기화합니다",
+    "Sync 50 images": "이미지 50개 동기화",
     "Expires at:": "만료일:",
     "Not applicable": "해당 없음",
     "Renew": "갱신",
     "Renew now and get an extra 45 days!": "지금 갱신하고 추가 45일을 받으세요!",
     "Redeem your subscription": "구독 교환",
-    "CDKeys could be obtained through the following ways:": "CD키는 다음 방법들을 통해 얻을 수 있습니다:",
+    "CDKeys could be obtained through the following ways:": "교환 코드는 다음 방법들을 통해 얻을 수 있습니다:",
     "Community Reviews": "커뮤니티 검토",
     "CDKey": "교환 코드",
     "Enter your CDKey here": "여기에 교환 코드 입력",
-
     "Oops! It seems there's a conflict": "이런! 충돌이 발생한 것 같습니다.",
     "The local save is newer than the cloud one. Which one would you like to keep?": "로컬 저장 파일이 클라우드 저장 파일보다 최신입니다. 어떤 버전을 유지하시겠습니까?",
     "Local save": "로컬 저장 파일",
@@ -183,9 +176,8 @@
     "Download Local save": "로컬 저장 파일 다운로드",
     "Replace local with cloud": "로컬을 클라우드 저장 파일로 교체",
     "Download Cloud save": "클라우드 저장 파일 다운로드",
-
-    "Share work {{index}}": "작업 공유 {{index}}",
-    "Share this link with others to allow them to view this work.": "이 링크를 다른 사람과 공유하여 작업을 볼 수 있도록 하세요.",
+    "Share work {{index}}": "작품 {{index}} 공유",
+    "Share this link with others to allow them to view this work.": "이 링크를 다른 사람과 공유하여 작품을 볼 수 있도록 하세요.",
     "Copied": "복사됨",
     "Share link created successfully.": "공유 링크가 성공적으로 만들어졌습니다.",
     "Share link deleted successfully.": "공유 링크가 성공적으로 삭제되었습니다.",
@@ -193,5 +185,7 @@
     "Delete Share": "공유 삭제",
     "Create Share Link": "공유 링크 만들기",
     "Please be aware that sharing this link does not create a separate copy of your work. Instead, everyone who opens the link will always see the most up-to-date version. So, if you make changes after sharing the link, those changes will be visible to everyone who has the link.": "이 링크를 공유해도 작업의 별도 사본이 만들어지지 않습니다. 대신 링크를 여는 모든 사람은 항상 최신 버전을 보게 됩니다. 따라서 링크를 공유한 후 변경하면 해당 변경 사항이 링크를 가진 모든 사람에게 표시됩니다.",
-    "Link will be valid as long as you have an active subscription. Otherwise, the link will be invalid after 1 day.": "활성 구독이 있는 한 링크는 유효합니다. 그렇지 않으면 링크는 1일 후에 만료됩니다."
+    "Link will be valid as long as you have an active subscription. Otherwise, the link will be invalid after 1 day.": "활성 구독이 있는 한 링크는 유효합니다. 그렇지 않으면 링크는 1일 후에 만료됩니다.",
+    "Community review": "커뮤니티 검토",
+    "RMT Blog": "블로그"
 }
