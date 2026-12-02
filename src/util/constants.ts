@@ -59,7 +59,7 @@ export enum API_ENDPOINT {
 }
 
 export const API_URL = 'https://railmapgen.org/v1';
-// export const API_URL = 'https://516wjy.thekingofcity.com/v1';
+// export const API_URL = 'http://localhost:3000/v1';
 
 type Timestamp = `${number}-${number}-${number}T${number}:${number}:${number}Z`;
 

@@ -1,22 +1,31 @@
 name: Upload iOS to App Store Connect
-run-name: iOS ${{ inputs.channel || 'checks' }} · ${{ inputs.branch || github.head_ref || github.ref_name }}
+run-name: iOS ${{ github.event_name == 'schedule' && 'scheduled publish' || inputs.release_mode || 'checks' }} · ${{ inputs.branch || github.head_ref || github.ref_name }}
 
 on:
+    schedule:
+        # Runs "at 00:00 on day-of-month 1" (matching desktop build-tauri.yml)
+        - cron: '0 0 1 * *'
     workflow_dispatch:
         inputs:
-            channel:
-                description: 'Distribution: appstore or TestFlight internal only'
+            release_mode:
+                description: 'Release mode: publish (App Review + auto release), appstore-upload, or internal (TestFlight only)'
                 type: choice
                 required: true
-                default: internal
+                default: publish
                 options:
-                    - appstore
+                    - publish
+                    - appstore-upload
                     - internal
             branch:
-                description: Source branch to build and upload
+                description: Source branch to build and upload (publish/appstore-upload require main)
                 type: string
                 required: true
                 default: main
+            build_number:
+                description: Optional iOS CFBundleVersion override (defaults to run_number.run_attempt)
+                type: string
+                required: false
+                default: ''
     pull_request:
         paths:
             - 'tauri/**'
@@ -55,45 +64,43 @@ permissions:
     contents: read
 
 concurrency:
-    group: ios-${{ github.event_name == 'workflow_dispatch' && 'app-store-connect' || github.ref }}
+    group: ios-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 'app-store-connect' || github.ref }}
     cancel-in-progress: false
 
+env:
+    CARGO_BUILD_JOBS: '3'
+    CARGO_INCREMENTAL: '0'
+    CARGO_PROFILE_RELEASE_DEBUG: '0'
+    CARGO_PROFILE_RELEASE_STRIP: symbols
+    CARGO_TERM_COLOR: never
+    HOMEBREW_NO_AUTO_UPDATE: '1'
+    HOMEBREW_NO_INSTALL_CLEANUP: '1'
+
 jobs:
-    build:
-        name: Check iOS and upload manual builds
+    check:
+        name: Check iOS build, tests, and native targets
         runs-on: macos-26
-        timeout-minutes: 90
-        env:
-            RMT_DISTRIBUTION_CHANNEL: ${{ inputs.channel || 'internal' }}
-            RMT_APPLE_CHANNEL: ${{ inputs.channel == 'appstore' && 'stable' || 'testflight' }}
-            RMT_APPLE_BUILD_NUMBER: ${{ github.run_number }}.${{ github.run_attempt }}
-            CARGO_BUILD_JOBS: '3'
-            CARGO_INCREMENTAL: '0'
-            CARGO_PROFILE_RELEASE_DEBUG: '0'
-            CARGO_PROFILE_RELEASE_STRIP: symbols
-            CARGO_TERM_COLOR: never
-            HOMEBREW_NO_AUTO_UPDATE: '1'
-            HOMEBREW_NO_INSTALL_CLEANUP: '1'
+        timeout-minutes: 60
         defaults:
             run:
                 shell: bash
         steps:
-            - name: Select source branch
+            - name: Validate dispatch source branch
               id: source
+              if: github.event_name == 'workflow_dispatch'
               env:
-                  EVENT_NAME: ${{ github.event_name }}
+                  RELEASE_MODE: ${{ inputs.release_mode }}
                   SOURCE_BRANCH: ${{ inputs.branch }}
-                  EVENT_SHA: ${{ github.sha }}
               run: |
-                  if [[ "$EVENT_NAME" == workflow_dispatch ]]; then
-                    git check-ref-format "refs/heads/$SOURCE_BRANCH" >/dev/null || {
-                      echo '::error::branch must be a valid branch name'
-                      exit 1
-                    }
-                    printf 'ref=refs/heads/%s\n' "$SOURCE_BRANCH" >> "$GITHUB_OUTPUT"
-                  else
-                    printf 'ref=%s\n' "$EVENT_SHA" >> "$GITHUB_OUTPUT"
+                  git check-ref-format "refs/heads/$SOURCE_BRANCH" >/dev/null || {
+                    echo '::error::branch must be a valid branch name'
+                    exit 1
+                  }
+                  if [[ "$RELEASE_MODE" != internal && "$SOURCE_BRANCH" != main ]]; then
+                    echo '::error::publish and appstore-upload runs must build from the main branch'
+                    exit 1
                   fi
+                  printf 'ref=refs/heads/%s\n' "$SOURCE_BRANCH" >> "$GITHUB_OUTPUT"
             - uses: actions/checkout@v4
               with:
                   ref: ${{ steps.source.outputs.ref }}
@@ -101,23 +108,29 @@ jobs:
             - uses: actions/setup-node@v4
               with:
                   node-version: '22.14.0'
+                  cache: 'npm'
             - uses: dtolnay/rust-toolchain@stable
               with:
                   toolchain: '1.93.1'
                   targets: aarch64-apple-ios
-            - name: Install native build tools
+            - uses: swatinem/rust-cache@v2
+              with:
+                  workspaces: tauri -> target
+                  key: ios-check-${{ runner.os }}-${{ hashFiles('tauri/Cargo.lock') }}
+            - name: Select Xcode and verify toolchain
               working-directory: tauri
               run: |
                   mkdir -p .build/logs .build/artifacts
                   {
-                    sudo xcode-select --switch /Applications/Xcode_26.6.app/Contents/Developer
+                    xcode_app=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+                    if [[ -z "$xcode_app" ]]; then
+                      xcode_app=/Applications/Xcode.app
+                    fi
+                    sudo xcode-select --switch "$xcode_app/Contents/Developer"
                     xcodebuild -version
                     brew install xcodegen
                     rustc --version
                   } 2>&1 | tee .build/logs/tools.log
-                  # Keep runner paths out of Rust binaries built by the standalone Xcode phase.
-                  printf 'CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS=--remap-path-prefix=%s=/toolchain --remap-path-prefix=%s=/src\n' \
-                    "$HOME" "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
             - name: Test bundle resource loading
               working-directory: tauri
               run: |
@@ -140,25 +153,127 @@ jobs:
               run: |
                   TAURI_CONFIG='{"build":{"frontendDist":[]},"bundle":{"resources":[]}}' \
                     cargo test --locked --lib resvg::tests
-            # PRs and pushes run checks only. Signing and uploading require an explicit dispatch.
+            - name: Check iOS Rust library and Swift bridge compilation
+              working-directory: tauri
+              run: |
+                  TAURI_CONFIG='{"build":{"frontendDist":[]},"bundle":{"resources":[]}}' \
+                    cargo check --locked --target aarch64-apple-ios --lib
+
+    upload:
+        name: Build, verify, upload, and optionally publish iOS IPA
+        needs: check
+        if: github.event_name == 'workflow_dispatch' || github.event_name == 'schedule'
+        environment: ios-release
+        runs-on: macos-26
+        timeout-minutes: 120
+        env:
+            RMT_RELEASE_MODE: ${{ github.event_name == 'schedule' && 'publish' || inputs.release_mode || 'internal' }}
+            RMT_APPLE_CHANNEL: ${{ (github.event_name == 'schedule' || inputs.release_mode != 'internal') && 'stable' || 'testflight' }}
+            RMT_APPLE_BUILD_NUMBER: ${{ inputs.build_number || format('{0}.{1}', github.run_number, github.run_attempt) }}
+        defaults:
+            run:
+                shell: bash
+        steps:
+            - name: Select and validate release source branch
+              id: source
+              env:
+                  EVENT_NAME: ${{ github.event_name }}
+                  SOURCE_BRANCH: ${{ inputs.branch }}
+              run: |
+                  if [[ "$EVENT_NAME" == schedule ]]; then
+                    printf 'ref=refs/heads/main\n' >> "$GITHUB_OUTPUT"
+                    exit 0
+                  fi
+                  git check-ref-format "refs/heads/$SOURCE_BRANCH" >/dev/null || {
+                    echo '::error::branch must be a valid branch name'
+                    exit 1
+                  }
+                  if [[ "$RMT_RELEASE_MODE" != internal && "$SOURCE_BRANCH" != main ]]; then
+                    echo '::error::publish and appstore-upload runs must build from the main branch'
+                    exit 1
+                  fi
+                  printf 'ref=refs/heads/%s\n' "$SOURCE_BRANCH" >> "$GITHUB_OUTPUT"
+            - uses: actions/checkout@v4
+              with:
+                  ref: ${{ steps.source.outputs.ref }}
+                  persist-credentials: false
             - name: Prepare automatic signing and Connect API key
-              if: github.event_name == 'workflow_dispatch'
               working-directory: tauri
               env:
                   APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
                   APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
                   APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
                   APP_STORE_CONNECT_API_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY }}
-              run: python3 ../scripts/apple/connect.py prepare
+              run: |
+                  mkdir -p .build/logs .build/artifacts
+                  python3 ../scripts/apple/connect.py prepare
+            - name: Preflight App Store Connect release eligibility
+              id: preflight
+              working-directory: tauri
+              env:
+                  APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+                  APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+                  APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+              run: |
+                  set -o pipefail
+                  python3 ../scripts/apple/connect.py preflight 2>&1 | tee .build/logs/preflight.log
+            - name: Record skipped release
+              if: steps.preflight.outputs.should_proceed == 'false'
+              env:
+                  SKIP_REASON: ${{ steps.preflight.outputs.skip_reason }}
+              run: |
+                  {
+                    echo '## Skipped iOS App Store release'
+                    echo ''
+                    echo "- Release mode: \`$RMT_RELEASE_MODE\`"
+                    echo "- Reason: $SKIP_REASON"
+                  } >> "$GITHUB_STEP_SUMMARY"
+            - uses: actions/setup-node@v4
+              if: steps.preflight.outputs.should_proceed == 'true'
+              with:
+                  node-version: '22.14.0'
+                  cache: 'npm'
+            - uses: dtolnay/rust-toolchain@stable
+              if: steps.preflight.outputs.should_proceed == 'true'
+              with:
+                  toolchain: '1.93.1'
+                  targets: aarch64-apple-ios
+            - uses: swatinem/rust-cache@v2
+              if: steps.preflight.outputs.should_proceed == 'true'
+              with:
+                  workspaces: tauri -> target
+                  key: ios-upload-${{ runner.os }}-${{ hashFiles('tauri/Cargo.lock') }}
+            - name: Install native build tools
+              if: steps.preflight.outputs.should_proceed == 'true'
+              working-directory: tauri
+              run: |
+                  {
+                    xcode_app=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
+                    if [[ -z "$xcode_app" ]]; then
+                      xcode_app=/Applications/Xcode.app
+                    fi
+                    sudo xcode-select --switch "$xcode_app/Contents/Developer"
+                    xcodebuild -version
+                    brew install xcodegen
+                    rustc --version
+                  } 2>&1 | tee .build/logs/tools.log
+                  # Keep runner paths out of Rust, Swift, and Objective-C++ binaries.
+                  printf 'CARGO_TARGET_AARCH64_APPLE_IOS_RUSTFLAGS=--remap-path-prefix=%s=/toolchain --remap-path-prefix=%s=/src\n' \
+                    "$HOME" "$GITHUB_WORKSPACE" >> "$GITHUB_ENV"
+            - name: Install locked frontend and Tauri CLI dependencies
+              if: steps.preflight.outputs.should_proceed == 'true'
+              run: |
+                  npm ci
+                  node node_modules/@tauri-apps/cli/tauri.js --version | tee -a tauri/.build/logs/tools.log
             - name: Generate standalone iOS project and offline resources
-              if: github.event_name == 'workflow_dispatch'
+              if: steps.preflight.outputs.should_proceed == 'true'
               env:
                   APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
               run: |
                   set -o pipefail
                   npm run apple:generate -- --ios-only --ci 2>&1 | tee tauri/.build/logs/init.log
             - name: Build and automatically sign release IPA with Tauri
-              if: github.event_name == 'workflow_dispatch'
+              if: steps.preflight.outputs.should_proceed == 'true'
               working-directory: tauri
               env:
                   APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
@@ -176,7 +291,7 @@ jobs:
                     --config "$rmt_ios_config" 2>&1 | tee .build/logs/build.log
                   git diff --exit-code -- Cargo.lock
             - name: Verify signed device IPA
-              if: github.event_name == 'workflow_dispatch'
+              if: steps.preflight.outputs.should_proceed == 'true'
               working-directory: tauri
               env:
                   APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
@@ -184,7 +299,7 @@ jobs:
                   set -o pipefail
                   python3 ../scripts/apple/connect.py verify 2>&1 | tee .build/logs/verify.log
             - name: Upload verified IPA to App Store Connect
-              if: github.event_name == 'workflow_dispatch'
+              if: steps.preflight.outputs.should_proceed == 'true'
               working-directory: tauri
               env:
                   APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
@@ -197,8 +312,18 @@ jobs:
                     --apiKey "$APP_STORE_CONNECT_API_KEY_ID" \
                     --apiIssuer "$APP_STORE_CONNECT_API_ISSUER_ID" \
                     2>&1 | tee .build/logs/upload.log
+            - name: Submit build for App Review and automatic release
+              if: steps.preflight.outputs.should_proceed == 'true' && env.RMT_RELEASE_MODE == 'publish'
+              working-directory: tauri
+              env:
+                  APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+                  APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+                  APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+              run: |
+                  set -o pipefail
+                  python3 ../scripts/apple/connect.py submit 2>&1 | tee .build/logs/submit.log
             - name: Record uploaded build
-              if: github.event_name == 'workflow_dispatch'
+              if: steps.preflight.outputs.should_proceed == 'true'
               run: |
                   python3 - <<'PY'
                   import json
@@ -206,14 +331,26 @@ jobs:
                   import pathlib
 
                   manifest = json.loads(pathlib.Path('tauri/.build/artifacts/ui-sources.json').read_text())
+                  submission_path = pathlib.Path('tauri/.build/artifacts/asc-submission.json')
+                  submission = json.loads(submission_path.read_text()) if submission_path.is_file() else None
+                  mode = os.environ['RMT_RELEASE_MODE']
+                  if submission and submission.get('submitted'):
+                      heading = '## Submitted to App Store Review (Automatic Release)'
+                      note = (
+                          f"Submitted to Apple App Review with `releaseType: {submission['releaseType']}`. "
+                          f"Updated release notes for locales: `{', '.join(submission['localesUpdated'])}`."
+                      )
+                  else:
+                      heading = '## Uploaded to App Store Connect'
+                      note = 'Apple processes the uploaded build asynchronously. App Review has not been submitted.'
                   lines = [
-                      '## Uploaded to App Store Connect',
+                      heading,
                       '',
-                      f"- Channel: `{os.environ['RMT_DISTRIBUTION_CHANNEL']}`",
+                      f"- Release mode: `{mode}`",
                       f"- Version: `{manifest['appVersion']} ({os.environ['RMT_APPLE_BUILD_NUMBER']})`",
                       f"- Source commit: `{manifest['host']['commit']}`",
                       '',
-                      'Apple processes the uploaded build asynchronously. App Review has not been submitted.',
+                      note,
                       '',
                       '| Bundled application | Version | Commit |',
                       '| --- | --- | --- |',
@@ -224,13 +361,18 @@ jobs:
                       summary.write('\n'.join(lines) + '\n')
                   PY
             - name: Remove temporary Connect API key
-              if: always() && github.event_name == 'workflow_dispatch'
+              if: always()
               run: |
                   if [[ -f scripts/apple/connect.py ]]; then
                     python3 scripts/apple/connect.py cleanup
                   fi
-            - name: Prepare diagnostic logs
+            - name: Prepare sanitized diagnostic logs
               if: always()
+              env:
+                  APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+                  APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+                  APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+                  APP_STORE_CONNECT_API_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY }}
               run: |
                   python3 - <<'PY'
                   import os
@@ -240,10 +382,25 @@ jobs:
                   root = pathlib.Path('tauri/.build/logs')
                   output = root / 'public'
                   output.mkdir(parents=True, exist_ok=True)
+                  replacements = [
+                      ('APP_STORE_CONNECT_API_PRIVATE_KEY', '[redacted-private-key]'),
+                      ('APP_STORE_CONNECT_API_ISSUER_ID', '[redacted-issuer-id]'),
+                      ('APP_STORE_CONNECT_API_KEY_ID', '[redacted-key-id]'),
+                      ('APPLE_DEVELOPMENT_TEAM', '[redacted-team-id]'),
+                      ('GITHUB_WORKSPACE', '/src'),
+                      ('HOME', '/toolchain'),
+                  ]
                   for log in root.glob('*.log'):
                       text = log.read_text(errors='replace')
-                      for key, replacement in [('GITHUB_WORKSPACE', '/src'), ('HOME', '/toolchain')]:
-                          text = text.replace(os.environ[key], replacement)
+                      for key, replacement in replacements:
+                          value = os.environ.get(key, '')
+                          if value:
+                              text = text.replace(value, replacement)
+                              stripped = value.strip()
+                              if stripped and stripped != value:
+                                  text = text.replace(stripped, replacement)
+                      text = re.sub(r'-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----', '[redacted-private-key]', text)
+                      text = re.sub(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+', '[redacted-jwt]', text)
                       text = re.sub(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', '[redacted-email]', text)
                       (output / log.name).write_text(text)
                   PY

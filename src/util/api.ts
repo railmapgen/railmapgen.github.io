@@ -17,6 +17,8 @@ export interface AppleErrorDiagnostic {
     message: string;
 }
 
+const APPLE_STORE_APP_DOMAIN = 'RailMapToolkit.StoreKit';
+
 export class AppleStoreError extends Error {
     readonly domain: string;
     readonly code: number;
@@ -24,7 +26,11 @@ export class AppleStoreError extends Error {
     readonly underlying: AppleErrorDiagnostic[];
 
     constructor(diagnostic: AppleErrorDiagnostic, underlying: AppleErrorDiagnostic[] = []) {
-        super('Unable to connect to the App Store. Please try again.');
+        super(
+            diagnostic.domain === APPLE_STORE_APP_DOMAIN && diagnostic.message
+                ? diagnostic.message
+                : 'Unable to connect to the App Store. Please try again.'
+        );
         this.name = 'AppleStoreError';
         this.domain = diagnostic.domain;
         this.code = diagnostic.code;
@@ -90,8 +96,14 @@ const validateConfiguration = (reply: unknown) => {
     return configuration;
 };
 
-export const getAppleConfiguration = async (bridge = getAppleSubscriptionBridge()): Promise<AppleConfiguration> => {
-    const configuration = validateConfiguration(await bridge.postMessage({ type: 'configuration' }));
+export const getAppleConfiguration = async (
+    bridge = getAppleSubscriptionBridge(),
+    options?: { refreshOnFailure?: boolean }
+): Promise<AppleConfiguration> => {
+    const request: Record<string, unknown> = options?.refreshOnFailure
+        ? { type: 'configuration', refreshOnFailure: true }
+        : { type: 'configuration' };
+    const configuration = validateConfiguration(await bridge.postMessage(request));
     if (
         configuration.environmentSource !== undefined &&
         !['appTransaction', 'development'].includes(configuration.environmentSource)

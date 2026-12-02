@@ -1,11 +1,16 @@
 #import "WebViewRecovery.h"
 #import <UIKit/UIKit.h>
 #import <objc/runtime.h>
+#import <time.h>
 
 static char rmtRecoveryKey;
 static const NSTimeInterval RMTRecoveryInterval = 60;
 static const NSTimeInterval RMTProbeTimeout = 3;
 static const NSTimeInterval RMTNavigationTimeout = 15;
+
+static NSTimeInterval RMTMonotonicTime(void) {
+    return (NSTimeInterval)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / (NSTimeInterval)NSEC_PER_SEC;
+}
 
 static BOOL RMTIsRecoveryURL(NSURL *url) {
     if (!url || url.user || url.password) return NO;
@@ -38,6 +43,7 @@ static NSString *RMTRecoveryText(NSUInteger index) {
 @property(nonatomic) BOOL active;
 @property(nonatomic) BOOL needsRecovery;
 @property(nonatomic) BOOL recovering;
+@property(nonatomic) BOOL startingRecovery;
 @property(nonatomic) BOOL hasAttemptedRecovery;
 @property(nonatomic) NSTimeInterval lastAutomaticRecovery;
 @property(nonatomic) NSUInteger generation;
@@ -192,26 +198,31 @@ static NSString *RMTRecoveryText(NSUInteger index) {
 - (void)beginRecovery:(BOOL)manual {
     WKWebView *webView = self.webView;
     if (!self.connected || !self.active || self.recovering || !webView) return;
-    NSTimeInterval now = NSProcessInfo.processInfo.systemUptime;
+    NSTimeInterval now = RMTMonotonicTime();
     self.generation++;
     if (!manual && self.hasAttemptedRecovery && now - self.lastAutomaticRecovery < RMTRecoveryInterval) {
         NSLog(@"[RMTWebViewRecovery] Automatic recovery throttled");
         [self showOverlay:NO];
         return;
     }
-    self.hasAttemptedRecovery = YES;
-    self.lastAutomaticRecovery = now;
+    if (!manual) {
+        self.hasAttemptedRecovery = YES;
+        self.lastAutomaticRecovery = now;
+    }
     self.needsRecovery = YES;
     self.recovering = YES;
     self.currentNavigation = nil;
+    self.recoveryNavigation = nil;
     [self showOverlay:YES];
     [webView stopLoading];
+    self.startingRecovery = YES;
     WKNavigation *navigation = nil;
     if (RMTIsRecoveryURL(webView.URL)) navigation = [webView reload];
     if (!navigation) {
         NSURL *url = self.lastGoodURL ?: self.entryURL;
         navigation = [webView loadRequest:[NSURLRequest requestWithURL:url]];
     }
+    self.startingRecovery = NO;
     self.recoveryNavigation = navigation;
     self.currentNavigation = navigation;
     NSLog(@"[RMTWebViewRecovery] Started %@ recovery", manual ? @"manual" : @"automatic");
@@ -286,7 +297,10 @@ static NSString *RMTRecoveryText(NSUInteger index) {
     if (!self.connected) return;
     self.generation++;
     self.currentNavigation = navigation;
-    if (navigation == self.recoveryNavigation) {
+    if (self.startingRecovery) {
+        self.recoveryNavigation = navigation;
+        if (self.active && self.recovering) [self watchRecovery];
+    } else if (navigation == self.recoveryNavigation) {
         if (self.active && self.recovering) [self watchRecovery];
     } else {
         // A newer, independently initiated navigation supersedes this recovery.

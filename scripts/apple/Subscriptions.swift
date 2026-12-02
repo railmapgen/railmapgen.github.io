@@ -91,16 +91,32 @@ private func verifiedSubscriptionEnvironment(refresh: Bool = false) async throws
 }
 
 @available(iOS 16.0, macOS 13.0, *)
-private func subscriptionConfiguration() async throws -> [String: String] {
+private func subscriptionConfiguration(refreshOnFailure: Bool = false) async throws -> [String: String] {
     do {
         let environment = try await verifiedSubscriptionEnvironment()
         return ["channel": subscriptionBuildChannel, "environment": environment, "environmentSource": "appTransaction"]
     } catch {
+        if let failure = error as? SubscriptionError, case .testflightEnvironment = failure { throw error }
+        if refreshOnFailure {
+            // Only explicit user actions (purchase/restore) may trigger an App Store refresh prompt.
+            logSubscriptionError(error)
+            do {
+                let environment = try await verifiedSubscriptionEnvironment(refresh: true)
+                return ["channel": subscriptionBuildChannel, "environment": environment, "environmentSource": "appTransaction"]
+            } catch {
+                #if RMT_DEVELOPMENT
+                if let failure = error as? SubscriptionError, case .testflightEnvironment = failure { throw error }
+                logSubscriptionError(error)
+                return ["channel": subscriptionBuildChannel, "environment": "SANDBOX", "environmentSource": "development"]
+                #else
+                throw error
+                #endif
+            }
+        }
         #if RMT_DEVELOPMENT
         // A verified production install remains invalid for a TestFlight build.
         // This Debug hint reports incomplete local StoreKit setup; purchasing
         // still requires a real, verified App Store environment and transaction.
-        if let failure = error as? SubscriptionError, case .testflightEnvironment = failure { throw error }
         logSubscriptionError(error)
         return ["channel": subscriptionBuildChannel, "environment": "SANDBOX", "environmentSource": "development"]
         #else
@@ -177,9 +193,10 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
                 replyHandler(["hasPendingTransactions": false], nil)
             }
         case "configuration":
+            let refreshOnFailure = (body["refreshOnFailure"] as? Bool) == true
             Task {
                 do {
-                    replyHandler(try await subscriptionConfiguration(), nil)
+                    replyHandler(try await subscriptionConfiguration(refreshOnFailure: refreshOnFailure), nil)
                 } catch {
                     replySubscriptionError(error, reply: replyHandler)
                 }
@@ -422,9 +439,20 @@ private func transactionPayload(_ transaction: StoreKit.Transaction, _ signed: S
 }
 
 @available(iOS 16.0, macOS 13.0, *)
-private enum SubscriptionError: LocalizedError {
-    case unavailableProducts, unverifiedEnvironment, testflightEnvironment, environmentNotAllowed,
-         unverifiedTransaction, unknownPurchaseResult
+private enum SubscriptionError: Int, LocalizedError, CustomNSError {
+    case unavailableProducts = 10
+    case unverifiedEnvironment = 11
+    case testflightEnvironment = 12
+    case environmentNotAllowed = 13
+    case unverifiedTransaction = 14
+    case unknownPurchaseResult = 15
+
+    static var errorDomain: String { "RailMapToolkit.StoreKit" }
+    var errorCode: Int { rawValue }
+    var errorUserInfo: [String: Any] {
+        [NSLocalizedDescriptionKey: errorDescription ?? "Unable to connect to the App Store. Please try again."]
+    }
+
     var errorDescription: String? {
         switch self {
         case .unavailableProducts:

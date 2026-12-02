@@ -24,6 +24,8 @@ fn build_subscriptions() {
     println!("cargo:rerun-if-env-changed=MACOSX_DEPLOYMENT_TARGET");
     println!("cargo:rerun-if-env-changed=DEVELOPER_DIR");
     println!("cargo:rerun-if-env-changed=RMT_APPLE_CHANNEL");
+    println!("cargo:rerun-if-env-changed=GITHUB_WORKSPACE");
+    println!("cargo:rerun-if-env-changed=HOME");
     let channel = env::var("RMT_APPLE_CHANNEL")
         .unwrap_or_else(|_| "stable".to_owned())
         .trim()
@@ -95,6 +97,22 @@ fn build_subscriptions() {
         .arg("-o")
         .arg(&archive)
         .env("SDKROOT", sdk);
+    if let Ok(workspace) = env::var("GITHUB_WORKSPACE") {
+        if !workspace.is_empty() {
+            let mapping = format!("{workspace}=/src");
+            compile
+                .args(["-file-prefix-map", &mapping])
+                .args(["-debug-prefix-map", &mapping]);
+        }
+    }
+    if let Ok(home) = env::var("HOME") {
+        if !home.is_empty() {
+            let mapping = format!("{home}=/toolchain");
+            compile
+                .args(["-file-prefix-map", &mapping])
+                .args(["-debug-prefix-map", &mapping]);
+        }
+    }
     // Only Debug payment configuration can report an incomplete local StoreKit
     // setup. Release payment configuration always verifies the real environment.
     if env::var("PROFILE").as_deref() == Ok("debug") {

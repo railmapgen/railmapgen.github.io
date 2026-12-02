@@ -247,7 +247,7 @@ describe('Apple subscription purchase and delivery', () => {
             expect.anything(),
             'account-token'
         );
-        expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'configuration' });
+        expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'configuration', refreshOnFailure: true });
         expect(rmgRuntime.postEvent).not.toHaveBeenCalled();
     });
 
@@ -371,7 +371,7 @@ describe('Apple subscription purchase and delivery', () => {
                 'server environment does not match'
             );
             expect(apiFetch).toHaveBeenCalledTimes(1);
-            expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'configuration' });
+            expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'configuration', refreshOnFailure: true });
             expect(rmgRuntime.postEvent).not.toHaveBeenCalled();
         }
     );
@@ -599,9 +599,69 @@ describe('Apple subscription purchase and delivery', () => {
             }
             return response({ subscriptions: [] });
         });
-        await purchaseAppleSubscription(createLoggedInStore());
+        const status = await purchaseAppleSubscription(createLoggedInStore());
+        expect(status).toBe('withheld');
         expect(postMessage).toHaveBeenLastCalledWith({ type: 'finish', transactionIDs: [transaction.id] });
         expect(rmgRuntime.postEvent).not.toHaveBeenCalled();
+    });
+
+    it('refreshes an expired token on 401 during purchase delivery instead of logging out', async () => {
+        const initial = createTestStore().getState();
+        const store = createTestStore({
+            account: {
+                ...initial.account,
+                isLoggedIn: true,
+                id: 7,
+                token: 'stale-token',
+                expires: '2099-01-01T00:00:00Z',
+                refreshToken: 'refresh-token',
+                refreshExpires: '2099-01-02T00:00:00Z',
+            },
+        });
+        vi.mocked(checkTokenAndRefresh).mockImplementation(async (targetStore, force) => {
+            if (!force) return;
+            targetStore.dispatch(
+                login({
+                    id: 7,
+                    name: 'Test',
+                    email: 'test@example.com',
+                    token: 'fresh-token',
+                    expires: '2099-01-01T00:00:00Z',
+                    refreshToken: 'refresh-token-2',
+                    refreshExpires: '2099-01-02T00:00:00Z',
+                })
+            );
+        });
+        let deliveryAttempts = 0;
+        vi.mocked(apiFetch).mockImplementation(async (endpoint, _init, token) => {
+            if (endpoint === API_ENDPOINT.APPLE_IAP_CONTEXT) return response(context);
+            if (endpoint === API_ENDPOINT.APPLE_IAP_TRANSACTIONS) {
+                deliveryAttempts++;
+                if (token === 'stale-token') return response({ message: 'Expired' }, 401);
+                return response(delivery);
+            }
+            return response({ subscriptions });
+        });
+        const status = await purchaseAppleSubscription(store);
+        expect(status).toBe('purchased');
+        expect(deliveryAttempts).toBe(2);
+        expect(store.getState().account.isLoggedIn).toBe(true);
+        expect(store.getState().account.token).toBe('fresh-token');
+        expect(postMessage).toHaveBeenLastCalledWith({ type: 'finish', transactionIDs: [transaction.id] });
+    });
+
+    it('returns empty on restore when all verified transactions are withheld', async () => {
+        postMessage.mockImplementation(nativeResult({ status: 'restored', transactions: [transaction] }));
+        vi.mocked(apiFetch).mockImplementation(async endpoint => {
+            if (endpoint === API_ENDPOINT.APPLE_IAP_CONTEXT) return response(context);
+            if (endpoint === API_ENDPOINT.APPLE_IAP_TRANSACTIONS) {
+                return response({ ...delivery, deliveryStatus: 'WITHHELD' });
+            }
+            return response({ subscriptions: [] });
+        });
+        const status = await restoreAppleSubscriptions(createLoggedInStore());
+        expect(status).toBe('empty');
+        expect(postMessage).toHaveBeenLastCalledWith({ type: 'finish', transactionIDs: [transaction.id] });
     });
 
     it('delivers other restored purchases when one subscription chain belongs to another account', async () => {

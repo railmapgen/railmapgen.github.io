@@ -10,10 +10,14 @@
 @property(nonatomic, weak) WKWebView *webView;
 @end
 
+@interface RMTViewportMessageProxy : NSObject <WKScriptMessageHandler>
+@property(nonatomic, weak) RMTSceneDelegate *owner;
+@end
+
 // Tao 0.34 creates the application's UIWindow and owns its view controller.
 // Connect that exact window to UIKit's scene lifecycle; never create a second
 // window or WebView. Required for applications linked with the iOS 27 SDK.
-@interface RMTSceneDelegate : UIResponder <UIWindowSceneDelegate, WKScriptMessageHandler>
+@interface RMTSceneDelegate : UIResponder <UIWindowSceneDelegate>
 @property(nonatomic, strong) UIWindow *window;
 @property(nonatomic, weak) UIWindowScene *scene;
 @property(nonatomic, strong) NSHashTable<WKWebView *> *observedWebViews;
@@ -22,6 +26,7 @@
 + (void)registerWebView:(WKWebView *)webView;
 - (void)attachWindow;
 - (void)publishInsets:(UIEdgeInsets)insets forWebView:(WKWebView *)webView;
+- (void)handleViewportMessage:(WKScriptMessage *)message;
 @end
 
 static UIWindow *rmtMainWindow;
@@ -100,6 +105,12 @@ static BOOL RMTIsIPhoneDuo(void) {
 }
 @end
 
+@implementation RMTViewportMessageProxy
+- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
+    [self.owner handleViewportMessage:message];
+}
+@end
+
 @implementation RMTSceneDelegate
 - (void)publishInsets:(UIEdgeInsets)insets forWebView:(WKWebView *)webView {
     NSArray<NSString *> *edges = @[@"top", @"right", @"bottom", @"left"];
@@ -134,7 +145,7 @@ static BOOL RMTIsIPhoneDuo(void) {
     [webView evaluateJavaScript:script completionHandler:nil];
 }
 
-- (void)userContentController:(WKUserContentController *)controller didReceiveScriptMessage:(WKScriptMessage *)message {
+- (void)handleViewportMessage:(WKScriptMessage *)message {
     if (message.frameInfo.mainFrame) {
         [self publishNotchSide:message.webView];
         [[self.viewportProbes objectForKey:message.webView] setNeedsUpdateConstraints];
@@ -162,7 +173,10 @@ static BOOL RMTIsIPhoneDuo(void) {
         if (![self.observedWebViews containsObject:webView]) {
             [self.observedWebViews addObject:webView];
             WKUserContentController *controller = webView.configuration.userContentController;
-            [controller addScriptMessageHandler:self name:@"rmtViewport"];
+            [controller removeScriptMessageHandlerForName:@"rmtViewport"];
+            RMTViewportMessageProxy *proxy = [[RMTViewportMessageProxy alloc] init];
+            proxy.owner = self;
+            [controller addScriptMessageHandler:proxy name:@"rmtViewport"];
             NSString *source = @"window.webkit.messageHandlers.rmtViewport.postMessage(null);";
             BOOL installed = NO;
             for (WKUserScript *script in controller.userScripts)
@@ -288,15 +302,22 @@ static BOOL RMTIsIPhoneDuo(void) {
 #endif
 
 - (void)sceneDidDisconnect:(UIScene *)scene {
-    for (WKWebView *webView in self.observedWebViews)
-        [[RMTWebViewRecovery registerWebView:webView] detach];
-    for (RMTViewportProbe *probe in self.viewportProbes.objectEnumerator) [probe removeFromSuperview];
+    BOOL ownsSharedWindow = self.window && self.window.windowScene == self.scene;
+    if (ownsSharedWindow) {
+        for (WKWebView *webView in self.observedWebViews)
+            [[RMTWebViewRecovery registerWebView:webView] detach];
+        for (RMTViewportProbe *probe in self.viewportProbes.objectEnumerator) [probe removeFromSuperview];
+        for (WKWebView *view in self.observedWebViews)
+            [view.configuration.userContentController removeScriptMessageHandlerForName:@"rmtViewport"];
+        self.window.hidden = YES;
+        self.window.windowScene = nil;
+    } else {
+        for (RMTViewportProbe *probe in self.viewportProbes.objectEnumerator) {
+            if (probe.owner == self) probe.owner = nil;
+        }
+    }
     self.viewportProbes = nil;
-    for (WKWebView *view in self.observedWebViews)
-        [view.configuration.userContentController removeScriptMessageHandlerForName:@"rmtViewport"];
     self.observedWebViews = nil;
-    self.window.hidden = YES;
-    self.window.windowScene = nil;
     self.window = nil;
     if (rmtConnectedDelegate == self) rmtConnectedDelegate = nil;
     self.scene = nil;

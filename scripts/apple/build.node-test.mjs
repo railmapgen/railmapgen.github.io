@@ -156,6 +156,10 @@ test('iOS scaffold can be regenerated and preserves local plugin entitlements', 
                 readFileSync(path.join(temporary, 'Sources/railmapgen', file), 'utf8'),
                 readFileSync(new URL(`./${file}`, import.meta.url), 'utf8')
             );
+        assert.equal(
+            readFileSync(path.join(temporary, 'railmapgen_iOS/PrivacyInfo.xcprivacy'), 'utf8'),
+            readFileSync(new URL('./PrivacyInfo.xcprivacy', import.meta.url), 'utf8')
+        );
         const icons = JSON.parse(
             readFileSync(path.join(temporary, 'Assets.xcassets/AppIcon.appiconset/Contents.json'))
         );
@@ -324,7 +328,17 @@ await synchronizeResourcesWithLock(${JSON.stringify(app)}, ${JSON.stringify(ui)}
 });
 
 test('schemes and SDK-separated link paths are generated without a CLI daemon', () => {
-    const spec = iosSpec({ version: '3.2.41', team: 'LOCALTEAM' });
+    const spec = iosSpec({
+        version: '3.2.41',
+        team: 'LOCALTEAM',
+        remapPaths: [['/Users/runner/work/repo', '/src']],
+    });
+    assert.equal(spec.targets.railmapgen_iOS.info.properties.ITSAppUsesNonExemptEncryption, false);
+    assert.deepEqual(spec.targets.railmapgen_iOS.settings.configs.release.OTHER_CPLUSPLUSFLAGS, [
+        '$(inherited)',
+        '-ffile-prefix-map=/Users/runner/work/repo=/src',
+        '-fdebug-prefix-map=/Users/runner/work/repo=/src',
+    ]);
     assert.match(
         spec.targets.railmapgen_iOS.info.properties.NSPhotoLibraryAddUsageDescription,
         /exported images and videos/

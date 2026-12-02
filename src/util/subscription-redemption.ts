@@ -131,12 +131,49 @@ const readResponse = async (response: Response, store: RootStore, userId: number
     return response.json();
 };
 
-const loadContext = async (store: RootStore, bridge: AppleSubscriptionBridge, assertCurrent = () => {}) => {
-    const { id, token } = accountSession(store);
+const authorizedFetch = async (
+    store: RootStore,
+    userId: number,
+    endpoint: API_ENDPOINT,
+    init: RequestInit,
+    options: { assertCurrent?: () => void; skipPreCheck?: boolean } = {}
+): Promise<Response> => {
+    const { assertCurrent = () => {}, skipPreCheck = false } = options;
+    if (!skipPreCheck && store.getState().account.refreshToken) {
+        await checkTokenAndRefresh(store);
+        assertCurrent();
+    }
+    const { token } = assertAccount(store, userId);
+    const response = await apiFetch(endpoint, init, token);
+    assertCurrent();
+    if (response.status === 401 && store.getState().account.refreshToken) {
+        assertAccount(store, userId);
+        await checkTokenAndRefresh(store, true);
+        assertCurrent();
+        const { token: refreshedToken } = assertAccount(store, userId);
+        const retry = await apiFetch(endpoint, init, refreshedToken);
+        assertCurrent();
+        return retry;
+    }
+    return response;
+};
+
+const loadContext = async (
+    store: RootStore,
+    bridge: AppleSubscriptionBridge,
+    options: { assertCurrent?: () => void; refreshOnFailure?: boolean; skipPreCheck?: boolean } = {}
+) => {
+    const { assertCurrent = () => {}, refreshOnFailure = false, skipPreCheck = false } = options;
+    const { id } = accountSession(store);
     // An existing account server can operate without IAP routes. Check its
     // capability before authorizing purchases or loading signed transactions.
-    const response = await apiFetch(API_ENDPOINT.APPLE_IAP_CONTEXT, { signal: AbortSignal.timeout(15000) }, token);
-    assertCurrent();
+    const response = await authorizedFetch(
+        store,
+        id,
+        API_ENDPOINT.APPLE_IAP_CONTEXT,
+        { signal: AbortSignal.timeout(15000) },
+        { assertCurrent, skipPreCheck }
+    );
     if (response.status === 404) throw new SubscriptionUnavailableError();
     const context: SubscriptionContext = await readResponse(response, store, id);
     if (!context.enabled || context.loginRequired !== false || !context.products?.length) {
@@ -153,7 +190,7 @@ const loadContext = async (store: RootStore, bridge: AppleSubscriptionBridge, as
     ) {
         throw new Error('The subscription server environment does not match the App Store environment.');
     }
-    const configuration = await getAppleConfiguration(bridge);
+    const configuration = await getAppleConfiguration(bridge, { refreshOnFailure });
     assertCurrent();
     assertAccount(store, id);
     if (!context.allowedEnvironments.includes(configuration.environment)) {
@@ -172,6 +209,9 @@ export const loadAppleProducts = async (
     store: RootStore
 ): Promise<Partial<Record<AppleSubscriptionPlan, ApplePlanProduct>>> => {
     const bridge = getAppleSubscriptionBridge();
+    if (store.getState().account.isLoggedIn && store.getState().account.refreshToken) {
+        await checkTokenAndRefresh(store);
+    }
     const { isLoggedIn, token } = store.getState().account;
     const response = await apiFetch(
         API_ENDPOINT.APPLE_IAP_CONTEXT,
@@ -247,14 +287,22 @@ const validateTransactions = (transactions: unknown, environment: AppleEnvironme
     return transactions;
 };
 
-const deliverTransactions = async (store: RootStore, userId: number, transactions: AppleTransaction[]) => {
+const deliverTransactions = async (
+    store: RootStore,
+    userId: number,
+    transactions: AppleTransaction[],
+    assertCurrent = () => {}
+) => {
     let delivered = false;
     let refreshNeeded = false;
     let deliveryError: unknown;
     for (const transaction of transactions) {
-        const { token } = assertAccount(store, userId);
+        assertCurrent();
+        assertAccount(store, userId);
         try {
-            const response = await apiFetch(
+            const response = await authorizedFetch(
+                store,
+                userId,
                 API_ENDPOINT.APPLE_IAP_TRANSACTIONS,
                 {
                     method: 'POST',
@@ -262,9 +310,10 @@ const deliverTransactions = async (store: RootStore, userId: number, transaction
                     // Certificate checks alone can take 30 seconds on the server.
                     signal: AbortSignal.timeout(90000),
                 },
-                token
+                { assertCurrent }
             );
             const result = (await readResponse(response, store, userId)) as TransactionDelivery | null;
+            assertCurrent();
             if (result?.environment !== transaction.environment) {
                 throw new Error('The subscription server environment does not match the App Store environment.');
             }
@@ -276,6 +325,7 @@ const deliverTransactions = async (store: RootStore, userId: number, transaction
             // The server can canonicalize restored IDs. Finish the local proof's ID.
             await getAppleSubscriptionBridge().postMessage({ type: 'finish', transactionIDs: [transaction.id] });
         } catch (error) {
+            if (error instanceof SubscriptionRecoverySupersededError) throw error;
             if (error instanceof SubscriptionRateLimitError) {
                 deliveryError = error;
                 break;
@@ -283,11 +333,14 @@ const deliverTransactions = async (store: RootStore, userId: number, transaction
             // One conflicting subscription chain must not block other restored purchases.
             deliveryError ??= error;
         }
+        assertCurrent();
         assertAccount(store, userId);
     }
     if (refreshNeeded) {
+        assertCurrent();
         assertAccount(store, userId);
         await store.dispatch(fetchSubscription());
+        assertCurrent();
         assertAccount(store, userId);
         if (delivered) rmgRuntime.postEvent(SUBSCRIPTION_REDEEMED, undefined);
     }
@@ -296,16 +349,28 @@ const deliverTransactions = async (store: RootStore, userId: number, transaction
 };
 
 let purchaseInProgress = false;
+let activeRecoveryDelivery: Promise<boolean> | null = null;
+let resumeRecoveryAfterPurchase: (() => void) | null = null;
+
+const finishInteractiveOperation = () => {
+    purchaseInProgress = false;
+    const resume = resumeRecoveryAfterPurchase;
+    resumeRecoveryAfterPurchase = null;
+    resume?.();
+};
 
 export const purchaseAppleSubscription = async (
     store: RootStore,
     plan?: AppleSubscriptionPlan
-): Promise<'purchased' | 'cancelled' | 'pending'> => {
+): Promise<'purchased' | 'withheld' | 'cancelled' | 'pending'> => {
     if (purchaseInProgress) return 'cancelled';
     purchaseInProgress = true;
     try {
+        if (activeRecoveryDelivery) await activeRecoveryDelivery.catch(() => {});
         const bridge = getAppleSubscriptionBridge();
-        const { userId, configuration, products, productIDs, allowedEnvironments } = await loadContext(store, bridge);
+        const { userId, configuration, products, productIDs, allowedEnvironments } = await loadContext(store, bridge, {
+            refreshOnFailure: true,
+        });
         assertAccount(store, userId);
         const productID = plan
             ? products.find(product => matchProductPlan(product) === plan)?.productId
@@ -321,10 +386,10 @@ export const purchaseAppleSubscription = async (
         }
         if (result.status === 'cancelled' || result.status === 'pending') return result.status;
         const transactions = validateTransactions(result.transactions, configuration.environment, [productID]);
-        await deliverTransactions(store, userId, transactions);
-        return 'purchased';
+        const delivered = await deliverTransactions(store, userId, transactions);
+        return delivered ? 'purchased' : 'withheld';
     } finally {
-        purchaseInProgress = false;
+        finishInteractiveOperation();
     }
 };
 
@@ -332,8 +397,11 @@ export const restoreAppleSubscriptions = async (store: RootStore): Promise<'rest
     if (purchaseInProgress) return 'empty';
     purchaseInProgress = true;
     try {
+        if (activeRecoveryDelivery) await activeRecoveryDelivery.catch(() => {});
         const bridge = getAppleSubscriptionBridge();
-        const { userId, configuration, productIDs, allowedEnvironments } = await loadContext(store, bridge);
+        const { userId, configuration, productIDs, allowedEnvironments } = await loadContext(store, bridge, {
+            refreshOnFailure: true,
+        });
         assertAccount(store, userId);
         const result = (await bridge.postMessage({
             type: 'restore',
@@ -345,10 +413,10 @@ export const restoreAppleSubscriptions = async (store: RootStore): Promise<'rest
         }
         if (result.status === 'empty' || !result.transactions?.length) return 'empty';
         const transactions = validateTransactions(result.transactions, configuration.environment, productIDs);
-        await deliverTransactions(store, userId, transactions);
-        return 'restored';
+        const delivered = await deliverTransactions(store, userId, transactions);
+        return delivered ? 'restored' : 'empty';
     } finally {
-        purchaseInProgress = false;
+        finishInteractiveOperation();
     }
 };
 
@@ -360,8 +428,21 @@ export const installAppleSubscriptions = (store: RootStore) => {
     let refreshBeforeRecovery = false;
     let recoveryGeneration = 0;
     let disposed = false;
+    const scheduleAfterPurchase = () => {
+        recoverAgain = true;
+        resumeRecoveryAfterPurchase = () => {
+            if (!disposed && recoverAgain) {
+                recoverAgain = false;
+                void recover();
+            }
+        };
+    };
     const recover = async () => {
-        if (disposed || purchaseInProgress || !store.getState().account.isLoggedIn) return;
+        if (disposed || !store.getState().account.isLoggedIn) return;
+        if (purchaseInProgress) {
+            scheduleAfterPurchase();
+            return;
+        }
         if (recovering) {
             recoverAgain = true;
             return;
@@ -383,29 +464,47 @@ export const installAppleSubscriptions = (store: RootStore) => {
             } | null;
             assertCurrentRecovery();
             assertAccount(store, initialUserId);
-            if (purchaseInProgress) return;
+            if (purchaseInProgress) {
+                scheduleAfterPurchase();
+                return;
+            }
             if (typeof pending?.hasPendingTransactions !== 'boolean') {
                 throw new Error('Unable to check unfinished App Store purchases.');
             }
             if (!pending.hasPendingTransactions) return;
             // Foreground recovery must wait for fresh credentials before any IAP request.
             await checkTokenAndRefresh(store, forceRefresh);
-            if (purchaseInProgress) return;
+            if (purchaseInProgress) {
+                scheduleAfterPurchase();
+                return;
+            }
             assertCurrentRecovery();
             assertAccount(store, initialUserId);
-            const { userId, productIDs, allowedEnvironments, configuration } = await loadContext(
-                store,
-                bridge,
-                assertCurrentRecovery
-            );
+            const { userId, productIDs, allowedEnvironments, configuration } = await loadContext(store, bridge, {
+                assertCurrent: assertCurrentRecovery,
+                skipPreCheck: true,
+            });
             assertAccount(store, userId);
-            if (purchaseInProgress) return;
+            if (purchaseInProgress) {
+                scheduleAfterPurchase();
+                return;
+            }
             const result = (await bridge.postMessage({ type: 'recover', productIDs, allowedEnvironments })) as {
                 transactions: AppleTransaction[];
             };
             assertCurrentRecovery();
+            if (purchaseInProgress) {
+                scheduleAfterPurchase();
+                return;
+            }
             const transactions = validateTransactions(result?.transactions, configuration.environment, productIDs);
-            await deliverTransactions(store, userId, transactions);
+            const delivery = deliverTransactions(store, userId, transactions, assertCurrentRecovery);
+            activeRecoveryDelivery = delivery;
+            try {
+                await delivery;
+            } finally {
+                if (activeRecoveryDelivery === delivery) activeRecoveryDelivery = null;
+            }
         } catch (error) {
             // Leave transactions unfinished so the native store can retry them.
             if (
@@ -416,7 +515,7 @@ export const installAppleSubscriptions = (store: RootStore) => {
             }
         } finally {
             recovering = false;
-            if (recoverAgain) {
+            if (recoverAgain && !disposed && !purchaseInProgress) {
                 recoverAgain = false;
                 void recover();
             }

@@ -28,12 +28,26 @@ const buildScript = operation =>
         `"$rmt_repository/tauri/.build/xcode/node" "$rmt_repository/scripts/apple/apple.mjs" build ${operation}`,
     ].join('\n');
 
-export function iosSpec({ version, team = '', channel = 'stable', buildNumber = '1' }) {
+export function iosSpec({ version, team = '', channel = 'stable', buildNumber = '1', remapPaths = [] }) {
     const swiftPaths = [
         '$(inherited)',
         '$(SDKROOT)/usr/lib/swift',
         '$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)',
     ];
+    const prefixFlags = remapPaths.flatMap(([from, to]) => [
+        `-ffile-prefix-map=${from}=${to}`,
+        `-fdebug-prefix-map=${from}=${to}`,
+    ]);
+    const releaseSettings = {
+        ONLY_ACTIVE_ARCH: false,
+        ENABLE_NS_ASSERTIONS: false,
+        ...(prefixFlags.length
+            ? {
+                  OTHER_CFLAGS: ['$(inherited)', ...prefixFlags],
+                  OTHER_CPLUSPLUSFLAGS: ['$(inherited)', ...prefixFlags],
+              }
+            : {}),
+    };
     return {
         name: 'railmapgen',
         options: { bundleIdPrefix: 'org.railmapgen', deploymentTarget: { iOS: '15.0' } },
@@ -54,6 +68,7 @@ export function iosSpec({ version, team = '', channel = 'stable', buildNumber = 
                     path: 'railmapgen_iOS/Info.plist',
                     properties: {
                         LSRequiresIPhoneOS: true,
+                        ITSAppUsesNonExemptEncryption: false,
                         CFBundleDevelopmentRegion: 'en',
                         CFBundleLocalizations: ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko'],
                         NSPhotoLibraryAddUsageDescription:
@@ -117,7 +132,7 @@ export function iosSpec({ version, team = '', channel = 'stable', buildNumber = 
                     },
                     configs: {
                         debug: { ONLY_ACTIVE_ARCH: true },
-                        release: { ONLY_ACTIVE_ARCH: false, ENABLE_NS_ASSERTIONS: false },
+                        release: releaseSettings,
                     },
                 },
                 dependencies: [
@@ -223,6 +238,10 @@ export function scaffoldIos(root) {
     const entitlements = path.join(root, 'railmapgen_iOS/railmapgen_iOS.entitlements');
     if (!existsSync(entitlements))
         writeFileSync(entitlements, '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict/></plist>\n');
+    cpSync(
+        path.join(repoRoot, 'scripts/apple/PrivacyInfo.xcprivacy'),
+        path.join(root, 'railmapgen_iOS/PrivacyInfo.xcprivacy')
+    );
     cpSync(path.join(tauriRoot, 'icons/Assets.xcassets'), path.join(root, 'Assets.xcassets'), { recursive: true });
 }
 
@@ -305,7 +324,12 @@ export async function generate(options = {}) {
     // A fixed mobile_entry_point host avoids `ios init`'s global Ruby/gem
     // update checks. Swift plugins still compile through Tauri's Cargo hooks.
     scaffoldIos(appleRoot);
-    writeJson(specPath, iosSpec({ version, team, channel, buildNumber }));
+    const remapPaths = [];
+    if (options.ci) {
+        if (process.env.GITHUB_WORKSPACE) remapPaths.push([process.env.GITHUB_WORKSPACE, '/src']);
+        if (process.env.HOME) remapPaths.push([process.env.HOME, '/toolchain']);
+    }
+    writeJson(specPath, iosSpec({ version, team, channel, buildNumber, remapPaths }));
     run(tools.xcodegen, ['generate', '--spec', specPath]);
     const projects = ['../apple/railmapgen.xcodeproj'];
     if (!options.iosOnly) {

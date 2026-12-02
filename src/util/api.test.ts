@@ -47,6 +47,25 @@ describe('Apple native connection diagnostics and purchase environment', () => {
             underlying: [{ domain: 'ASDErrorDomain', code: 509, message: 'Account authentication failed.' }],
         });
     });
+
+    it('surfaces app-defined StoreKit error messages and forwards refreshOnFailure when requested', async () => {
+        postMessage.mockResolvedValueOnce({
+            error: {
+                domain: 'RailMapToolkit.StoreKit',
+                code: 12,
+                message:
+                    'This TestFlight build only supports Sandbox purchases. Install it through TestFlight to continue.',
+                underlying: [],
+            },
+        });
+        await expect(getAppleConfiguration(undefined, { refreshOnFailure: true })).rejects.toMatchObject({
+            domain: 'RailMapToolkit.StoreKit',
+            code: 12,
+            message:
+                'This TestFlight build only supports Sandbox purchases. Install it through TestFlight to continue.',
+        });
+        expect(postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'configuration', refreshOnFailure: true });
+    });
 });
 
 describe('account token refresh coordination', () => {
