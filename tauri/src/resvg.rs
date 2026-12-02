@@ -1,6 +1,6 @@
 use tauri::Manager;
 #[cfg(not(any(target_os = "ios", target_os = "macos")))]
-use tauri_plugin_dialog::DialogExt;
+use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use resvg::{
     tiny_skia::{Color, Pixmap, Transform},
@@ -13,6 +13,11 @@ use std::{
 
 use crate::svg_transform::transform_svg;
 
+#[cfg(target_os = "ios")]
+const MAX_RENDER_PIXELS: u64 = 64_000_000;
+#[cfg(not(target_os = "ios"))]
+const MAX_RENDER_PIXELS: u64 = 256_000_000;
+
 #[tauri::command]
 pub async fn render_image(
     app_handle: tauri::AppHandle,
@@ -22,6 +27,7 @@ pub async fn render_image(
     is_transparent: bool,
     is_system_fonts_only: bool,
 ) -> Result<(), String> {
+    crate::ensure_application_origin(window.url())?;
     let result = render_and_export(
         app_handle,
         &window,
@@ -31,10 +37,17 @@ pub async fn render_image(
         is_system_fonts_only,
     )
     .await;
-    #[cfg(any(target_os = "ios", target_os = "macos"))]
     if let Err(error) = &result {
         // Older RMP bundles log command errors without displaying them.
+        #[cfg(any(target_os = "ios", target_os = "macos"))]
         let _ = crate::apple_export::report_error(&window, error.clone()).await;
+        #[cfg(not(any(target_os = "ios", target_os = "macos")))]
+        window
+            .dialog()
+            .message(error.clone())
+            .title("Export failed")
+            .kind(MessageDialogKind::Error)
+            .show(|_| {});
     }
     result
 }
@@ -133,6 +146,7 @@ fn render_png(
     };
     let has_myriad = font_db.query(&myriad_pro_query).is_some();
     let transformed_svg = transform_svg(&svg_string, has_myriad);
+    drop(svg_string);
     ensure_text_coverage(&transformed_svg, font_db, is_system_fonts_only)?;
 
     make_image(transformed_svg, font_db_arc, scale / 100f32, is_transparent)
@@ -144,8 +158,40 @@ fn ensure_text_coverage(
     system_fonts_only: bool,
 ) -> Result<(), String> {
     use std::collections::BTreeSet;
+    fn is_hidden(element: &xmltree::Element) -> bool {
+        if element
+            .attributes
+            .get("display")
+            .is_some_and(|v| v.trim().eq_ignore_ascii_case("none"))
+            || element
+                .attributes
+                .get("visibility")
+                .is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "hidden" | "collapse"))
+        {
+            return true;
+        }
+        if let Some(style) = element.attributes.get("style") {
+            for decl in style.split(';') {
+                if let Some((prop, val)) = decl.split_once(':') {
+                    let prop = prop.trim();
+                    let val = val.trim();
+                    if (prop.eq_ignore_ascii_case("display") && val.eq_ignore_ascii_case("none"))
+                        || (prop.eq_ignore_ascii_case("visibility")
+                            && matches!(val.to_ascii_lowercase().as_str(), "hidden" | "collapse"))
+                    {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
     fn collect(element: &xmltree::Element, in_text: bool, characters: &mut BTreeSet<char>) {
-        if matches!(element.name.as_str(), "title" | "desc") {
+        if matches!(
+            element.name.as_str(),
+            "title" | "desc" | "defs" | "symbol" | "metadata" | "style" | "script"
+        ) || is_hidden(element)
+        {
             return;
         }
         let in_text = in_text || element.name == "text";
@@ -157,6 +203,7 @@ fn ensure_text_coverage(
                         !character.is_whitespace()
                             && !character.is_control()
                             && !matches!(*character,
+                                '\u{00ad}' | '\u{034f}' |
                                 '\u{200b}'..='\u{200f}' | '\u{202a}'..='\u{202e}' |
                                 '\u{2060}'..='\u{206f}' | '\u{fe00}'..='\u{fe0f}' |
                                 '\u{feff}' | '\u{e0000}'..='\u{e0fff}')
@@ -166,7 +213,10 @@ fn ensure_text_coverage(
             }
         }
     }
-    let root = xmltree::Element::parse(svg.as_bytes()).map_err(|error| error.to_string())?;
+    let Ok(root) = xmltree::Element::parse(svg.as_bytes()) else {
+        // Match transform_svg's fallback for SVG markup xmltree cannot parse.
+        return Ok(());
+    };
     let mut missing = BTreeSet::new();
     collect(&root, false, &mut missing);
     for face in db.faces() {
@@ -228,8 +278,6 @@ fn remove_unrenderable_fonts(db: &mut fontdb::Database) {
                                 || tables.svg.is_some()
                                 || tables.sbix.is_some()
                                 || tables.cbdt.is_some()
-                                || tables.bdat.is_some()
-                                || tables.ebdt.is_some()
                                 || tables.colr.is_some()
                         })
                         .unwrap_or(false)
@@ -294,16 +342,27 @@ fn make_image(
     scale: f32,
     is_transparent: bool,
 ) -> Result<Vec<u8>, String> {
-    let options = Options {
+    let mut options = Options {
         fontdb: font_db,
         ..Options::default()
     };
+    // Prevent SVG <image href="..."> from reading arbitrary local filesystem paths.
+    options.image_href_resolver.resolve_string = Box::new(|_, _| None);
     let tree = Tree::from_str(&svg_string, &options).map_err(|error| error.to_string())?;
+    drop(svg_string);
     let pixmap_size = tree
         .size()
         .to_int_size()
         .scale_by(scale)
         .ok_or_else(|| "target size is zero".to_string())?;
+    let total_pixels = (pixmap_size.width() as u64).saturating_mul(pixmap_size.height() as u64);
+    if total_pixels > MAX_RENDER_PIXELS {
+        return Err(format!(
+            "Target image size ({}x{}) exceeds the supported limit; try a lower export scale.",
+            pixmap_size.width(),
+            pixmap_size.height()
+        ));
+    }
     let mut pixmap = Pixmap::new(pixmap_size.width(), pixmap_size.height())
         .ok_or_else(|| "Failed to create pixel map (zero width/height?)".to_string())?;
     if !is_transparent {
@@ -314,6 +373,7 @@ fn make_image(
         Transform::from_scale(scale, scale),
         &mut pixmap.as_mut(),
     );
+    drop(tree);
     pixmap.encode_png().map_err(|error| error.to_string())
 }
 
@@ -393,8 +453,11 @@ mod ios_fonts {
             OwnedCf::from_retained(CFURLCopyFileSystemPath(url.as_ptr(), POSIX_PATH_STYLE))
         }?;
         let length = unsafe { CFStringGetLength(path.as_ptr()) };
-        let capacity =
-            unsafe { CFStringGetMaximumSizeForEncoding(length, UTF8_ENCODING) }.checked_add(1)?;
+        let max_size = unsafe { CFStringGetMaximumSizeForEncoding(length, UTF8_ENCODING) };
+        if max_size < 0 {
+            return None;
+        }
+        let capacity = max_size.checked_add(1)?;
         let mut bytes = vec![0; usize::try_from(capacity).ok()?];
         if unsafe {
             CFStringGetCString(
@@ -699,7 +762,23 @@ mod tests {
     fn nonvisual_svg_content_does_not_require_font_glyphs() {
         let database = bundled_fonts();
         let svg = "<svg xmlns=\"http://www.w3.org/2000/svg\"><title>\u{10ffff}</title>\
-            <style>/* \u{10ffff} */</style><text>A<tspan> 上海\u{200d}\u{fe0f}</tspan></text></svg>";
+            <defs><text>\u{10ffff}</text></defs>\
+            <g display=\"none\"><text>\u{10ffff}</text></g>\
+            <style>/* \u{10ffff} */</style><text>A<tspan> 上海\u{00ad}\u{200d}\u{fe0f}</tspan></text></svg>";
         ensure_text_coverage(svg, &database, false).unwrap();
+    }
+
+    #[test]
+    fn external_filesystem_image_href_is_not_loaded() {
+        let database = bundled_fonts();
+        let icon = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("icons/icon192.png");
+        let svg = format!(
+            "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"64\" height=\"64\">\
+             <image href=\"{}\" width=\"64\" height=\"64\"/></svg>",
+            icon.display()
+        );
+        let png = make_image(svg, Arc::new(database), 1.0, true).unwrap();
+        let image = Pixmap::decode_png(&png).unwrap();
+        assert_eq!(painted_pixels(&image), 0);
     }
 }

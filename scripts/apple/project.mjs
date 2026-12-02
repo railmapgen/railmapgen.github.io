@@ -147,6 +147,7 @@ export function iosSpec({ version, team = '', channel = 'stable', buildNumber = 
                     'QuartzCore',
                     'SafariServices',
                     'Security',
+                    'StoreKit',
                     'UIKit',
                     'VideoToolbox',
                     'WebKit',
@@ -242,7 +243,9 @@ export function scaffoldIos(root) {
         path.join(repoRoot, 'scripts/apple/PrivacyInfo.xcprivacy'),
         path.join(root, 'railmapgen_iOS/PrivacyInfo.xcprivacy')
     );
-    cpSync(path.join(tauriRoot, 'icons/Assets.xcassets'), path.join(root, 'Assets.xcassets'), { recursive: true });
+    const assetsDir = path.join(root, 'Assets.xcassets');
+    rmSync(assetsDir, { recursive: true, force: true });
+    cpSync(path.join(tauriRoot, 'icons/Assets.xcassets'), assetsDir, { recursive: true });
 }
 
 function findTool(name, advice, options = {}) {
@@ -264,10 +267,11 @@ export function preflight({ iosOnly = false, ci = false } = {}) {
     }
     const xcodeVersion = capture('/usr/bin/xcodebuild', ['-version']);
     const xcodeMajor = Number(xcodeVersion.match(/Xcode (\d+)/)?.[1]);
+    if (!Number.isInteger(xcodeMajor)) throw new Error('Could not parse Xcode version from xcodebuild -version.');
     if (!existsSync(cli)) throw new Error('Missing pinned Tauri CLI. Run npm ci in the repository root.');
     const xcodegen = findTool('xcodegen', 'Run brew install xcodegen.');
     const cargoBin = path.join(process.env.CARGO_HOME ?? path.join(os.homedir(), '.cargo'), 'bin');
-    const environment = { ...process.env, PATH: `${cargoBin}${path.delimiter}${process.env.PATH}` };
+    const environment = { ...process.env, PATH: [cargoBin, process.env.PATH].filter(Boolean).join(path.delimiter) };
     const cargo = findTool('cargo', 'Install Rust using rustup: https://rustup.rs', { env: environment });
     const rustup = findTool('rustup', 'Install Rust using rustup: https://rustup.rs', { env: environment });
     const installed = capture(rustup, ['target', 'list', '--installed'], { env: environment }).split(/\s+/);
@@ -316,11 +320,6 @@ export async function generate(options = {}) {
             /* The initial Tauri template is YAML. */
         }
     }
-    const env = {
-        ...process.env,
-        PATH: `${path.dirname(tools.cargo)}:${path.dirname(tools.node)}:${process.env.PATH}`,
-        TAURI_CONFIG: JSON.stringify({ version }),
-    };
     // A fixed mobile_entry_point host avoids `ios init`'s global Ruby/gem
     // update checks. Swift plugins still compile through Tauri's Cargo hooks.
     scaffoldIos(appleRoot);

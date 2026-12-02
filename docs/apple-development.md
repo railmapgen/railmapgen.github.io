@@ -94,7 +94,7 @@ npm run apple:generate -- --channel stable
 npm run apple:generate -- --channel TestFlight
 ```
 
-The generated iOS and macOS projects expose the user-defined build setting `RMT_APPLE_CHANNEL`. Set it to `stable` or `testflight` in Xcode, or override it with `xcodebuild ... RMT_APPLE_CHANNEL=testflight`. Direct build commands also accept `node scripts/apple/apple.mjs build ios --channel TestFlight` (or `macos`). The selection is independent of Debug/Release. Priority is the explicit command option, Xcode/environment value, generated project selection, then `stable`. The GitHub Actions upload choices map `appstore` to `stable` and `internal` to `testflight`; local command options remain unchanged.
+The generated iOS and macOS projects expose the user-defined build setting `RMT_APPLE_CHANNEL`. Set it to `stable` or `testflight` in Xcode, or override it with `xcodebuild ... RMT_APPLE_CHANNEL=testflight`. Direct build commands also accept `node scripts/apple/apple.mjs build ios --channel TestFlight` (or `macos`). The selection is independent of Debug/Release. Priority is the explicit command option, Xcode/environment value, generated project selection, then `stable`. The GitHub Actions upload choices map `publish` and `appstore-upload` to `stable`, and `internal` to `testflight`; local command options remain unchanged.
 
 Apple controls the actual payment environment. [TestFlight purchases use Sandbox](https://developer.apple.com/documentation/storekit/testing-in-app-purchases-with-sandbox), and [App Review also tests purchases in Sandbox](https://developer.apple.com/help/app-review/before-submitting-for-review/configure-in-app-purchases). Every channel uses the original API at `https://railmapgen.org/v1`, configured by `API_URL` in `src/util/constants.ts`. Login, token refresh, cloud saves and subscription verification share this address and the original account and synchronization storage keys. Bundled child applications use the same canonical API directly. There is no separate Sandbox server or request rerouting.
 
@@ -146,18 +146,17 @@ npm run tauri -- build --bundles app
 | Input          | Default   | Meaning                                                                                                                                                              |
 | -------------- | --------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `release_mode` | `publish` | `publish` uploads and submits for App Review with automatic release (`AFTER_APPROVAL`, `main` only); `appstore-upload` uploads without submitting (`main` only); `internal` uploads for internal TestFlight testing only. |
-| `branch`       | `main`    | Source branch used for checks, resource preparation, archiving and upload (`publish` and `appstore-upload` require `main`).                                          |
 | `build_number` | empty     | Optional `CFBundleVersion` override (defaults to `github.run_number.github.run_attempt`).                                                                            |
 
-GitHub's separate **Use workflow from** selector chooses the workflow definition. The `branch` input chooses the application source and must contain the Apple build scripts used by that definition. PRs and pushes to `main` or `codex/**` run checks (including `cargo check --target aarch64-apple-ios`) only; uploading and publishing run in the `ios-release` GitHub Environment (keep it without required reviewers if you want the monthly 1st-of-month schedule to publish unattended).
+Use GitHub's native **Use workflow from** branch selector to choose which branch to build and upload (`publish` and `appstore-upload` require `main`). PRs and pushes to `main` run checks (including `cargo check --target aarch64-apple-ios`) only; uploading and publishing run in the `ios-release` GitHub Environment (keep it without required reviewers if you want the monthly 1st-of-month schedule to publish unattended).
 
-When `release_mode` is `publish`, a fast read-only `connect.py preflight` runs before building: if the `package.json` version is already `READY_FOR_SALE` or under active review on App Store Connect, the run silently skips the build and records the reason in the Job Summary. After uploading a verified IPA, `connect.py submit` signs short-lived ES256 JWTs locally with `/usr/bin/openssl` (no third-party Python packages), waits for Apple build processing to reach `VALID`, confirms `usesNonExemptEncryption: false`, creates or updates the iOS `appStoreVersions` record with `releaseType: AFTER_APPROVAL`, populates multilingual `What's New` notes from `scripts/apple/release-notes.json` and `ui-sources.json`, attaches the build, and submits via the modern `reviewSubmissions` API.
+When `release_mode` is `publish`, a fast read-only `connect.py preflight` runs before building: if the `package.json` version is already in a non-editable state or an iOS review submission is already active on App Store Connect, the run silently skips the build and records the reason in the Job Summary. After uploading a verified IPA, `connect.py submit` signs short-lived ES256 JWTs locally with `/usr/bin/openssl` (no third-party Python packages), waits for Apple build processing to reach `VALID`, confirms `usesNonExemptEncryption: false`, creates or updates the iOS `appStoreVersions` record with `releaseType: AFTER_APPROVAL`, populates multilingual `What's New` notes from `scripts/apple/release-notes.json` and `ui-sources.json` (on updates after an initial published release), attaches the build, and submits via the modern `reviewSubmissions` API.
 
 The workflow runs on `macos-26` using the latest installed Xcode 26 release. The pinned Tauri CLI builds and exports a signed IPA with `ios build --ci --export-method app-store-connect`. The App Store Connect API key lets Xcode automatically manage distribution certificates and provisioning profiles. The workflow verifies the IPA's signature, version, export compliance (`ITSAppUsesNonExemptEncryption: false`), privacy manifest (`PrivacyInfo.xcprivacy`), device binary and offline resources before uploading it with `xcrun altool --upload-app`. The IPA exists only on the runner for verification and upload; no IPA/archive artifact is published. Apple has required [Xcode 26 and the iOS 26 SDK or later](https://developer.apple.com/news/upcoming-requirements/?id=04282026a) for uploads since April 28, 2026.
 
 `internal` sets `testFlightInternalTestingOnly: true`: that build cannot later be used for external TestFlight or App Store submission. Choose `appstore-upload` or `publish` from `main` when either is needed. App-level metadata (screenshots, age rating, App Privacy, content rights, demo review account, and initial IAP associations) is inherited automatically from your initial App Store submission.
 
-Before the first upload, add these repository secrets in **Settings → Secrets and variables → Actions**:
+Before the first upload, add these secrets to the `ios-release` GitHub Environment (**Settings → Environments → `ios-release` → Environment secrets**) so non-release workflows cannot access Admin App Store Connect credentials:
 
 | Secret                              | Value                                                        |
 | ----------------------------------- | ------------------------------------------------------------ |
@@ -200,14 +199,17 @@ To restore published RMP, delete `tauri/.build/apple-local-resources.json` and r
 
 ```sh
 npm run apple:test
+python3 -m unittest discover -s scripts/apple/tests -p 'test_*.py'
 npm run lint
 npm test
 npm run build
 ```
 
-For native export-file and text-rendering regression tests:
+For native asset, export-file, and text-rendering regression tests:
 
 ```sh
+rustc --edition 2021 --test tauri/src/ios_asset_files.rs -o /tmp/rmt-ios-asset-tests
+/tmp/rmt-ios-asset-tests
 rustc --edition 2021 --test tauri/src/apple_export_files.rs -o /tmp/rmt-export-file-tests
 /tmp/rmt-export-file-tests
 (cd tauri && TAURI_CONFIG='{"build":{"frontendDist":[]},"bundle":{"resources":[]}}' cargo test --locked --lib resvg::tests)

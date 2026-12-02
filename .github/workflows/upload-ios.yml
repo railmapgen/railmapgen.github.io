@@ -1,5 +1,5 @@
 name: Upload iOS to App Store Connect
-run-name: iOS ${{ github.event_name == 'schedule' && 'scheduled publish' || inputs.release_mode || 'checks' }} · ${{ inputs.branch || github.head_ref || github.ref_name }}
+run-name: iOS ${{ github.event_name == 'schedule' && 'scheduled publish' || inputs.release_mode || 'checks' }} · ${{ github.head_ref || github.ref_name }}
 
 on:
     schedule:
@@ -16,11 +16,6 @@ on:
                     - publish
                     - appstore-upload
                     - internal
-            branch:
-                description: Source branch to build and upload (publish/appstore-upload require main)
-                type: string
-                required: true
-                default: main
             build_number:
                 description: Optional iOS CFBundleVersion override (defaults to run_number.run_attempt)
                 type: string
@@ -43,7 +38,7 @@ on:
             - 'postcss.config.cjs'
             - '.github/workflows/upload-ios.yml'
     push:
-        branches: ['main', 'codex/**']
+        branches: ['main']
         paths:
             - 'tauri/**'
             - 'package.json'
@@ -65,7 +60,7 @@ permissions:
 
 concurrency:
     group: ios-${{ (github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 'app-store-connect' || github.ref }}
-    cancel-in-progress: false
+    cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
     CARGO_BUILD_JOBS: '3'
@@ -85,25 +80,18 @@ jobs:
             run:
                 shell: bash
         steps:
-            - name: Validate dispatch source branch
-              id: source
+            - name: Validate dispatch branch policy
               if: github.event_name == 'workflow_dispatch'
               env:
                   RELEASE_MODE: ${{ inputs.release_mode }}
-                  SOURCE_BRANCH: ${{ inputs.branch }}
+                  SOURCE_REF: ${{ github.ref }}
               run: |
-                  git check-ref-format "refs/heads/$SOURCE_BRANCH" >/dev/null || {
-                    echo '::error::branch must be a valid branch name'
-                    exit 1
-                  }
-                  if [[ "$RELEASE_MODE" != internal && "$SOURCE_BRANCH" != main ]]; then
-                    echo '::error::publish and appstore-upload runs must build from the main branch'
+                  if [[ "$RELEASE_MODE" != internal && "$SOURCE_REF" != refs/heads/main ]]; then
+                    echo '::error::publish and appstore-upload runs must be dispatched from the main branch'
                     exit 1
                   fi
-                  printf 'ref=refs/heads/%s\n' "$SOURCE_BRANCH" >> "$GITHUB_OUTPUT"
             - uses: actions/checkout@v4
               with:
-                  ref: ${{ steps.source.outputs.ref }}
                   persist-credentials: false
             - uses: actions/setup-node@v4
               with:
@@ -117,9 +105,11 @@ jobs:
               with:
                   workspaces: tauri -> target
                   key: ios-check-${{ runner.os }}-${{ hashFiles('tauri/Cargo.lock') }}
+                  save-if: ${{ github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
             - name: Select Xcode and verify toolchain
               working-directory: tauri
               run: |
+                  set -o pipefail
                   mkdir -p .build/logs .build/artifacts
                   {
                     xcode_app=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
@@ -140,11 +130,13 @@ jobs:
                   .build/export-file-tests
             - name: Install locked frontend and Tauri CLI dependencies
               run: |
+                  set -o pipefail
                   npm ci
                   node node_modules/@tauri-apps/cli/tauri.js --version | tee -a tauri/.build/logs/tools.log
             - name: Test Apple build helpers and frontend
               run: |
                   npm run apple:test
+                  npm run apple:test:recovery -- --build-only
                   python3 -m unittest discover -s scripts/apple/tests -p 'test_*.py'
                   npm run lint
                   npm run test
@@ -174,39 +166,22 @@ jobs:
             run:
                 shell: bash
         steps:
-            - name: Select and validate release source branch
-              id: source
+            - name: Validate release branch policy
               env:
                   EVENT_NAME: ${{ github.event_name }}
-                  SOURCE_BRANCH: ${{ inputs.branch }}
+                  SOURCE_REF: ${{ github.ref }}
               run: |
-                  if [[ "$EVENT_NAME" == schedule ]]; then
-                    printf 'ref=refs/heads/main\n' >> "$GITHUB_OUTPUT"
-                    exit 0
-                  fi
-                  git check-ref-format "refs/heads/$SOURCE_BRANCH" >/dev/null || {
-                    echo '::error::branch must be a valid branch name'
-                    exit 1
-                  }
-                  if [[ "$RMT_RELEASE_MODE" != internal && "$SOURCE_BRANCH" != main ]]; then
-                    echo '::error::publish and appstore-upload runs must build from the main branch'
+                  if [[ "$EVENT_NAME" == schedule && "$SOURCE_REF" != refs/heads/main ]]; then
+                    echo '::error::scheduled publish runs must execute from the main branch'
                     exit 1
                   fi
-                  printf 'ref=refs/heads/%s\n' "$SOURCE_BRANCH" >> "$GITHUB_OUTPUT"
+                  if [[ "$RMT_RELEASE_MODE" != internal && "$SOURCE_REF" != refs/heads/main ]]; then
+                    echo '::error::publish and appstore-upload runs must be dispatched from the main branch'
+                    exit 1
+                  fi
             - uses: actions/checkout@v4
               with:
-                  ref: ${{ steps.source.outputs.ref }}
                   persist-credentials: false
-            - name: Prepare automatic signing and Connect API key
-              working-directory: tauri
-              env:
-                  APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
-                  APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
-                  APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
-                  APP_STORE_CONNECT_API_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY }}
-              run: |
-                  mkdir -p .build/logs .build/artifacts
-                  python3 ../scripts/apple/connect.py prepare
             - name: Preflight App Store Connect release eligibility
               id: preflight
               working-directory: tauri
@@ -214,9 +189,14 @@ jobs:
                   APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
                   APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
                   APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+                  APP_STORE_CONNECT_API_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY }}
               run: |
                   set -o pipefail
-                  python3 ../scripts/apple/connect.py preflight 2>&1 | tee .build/logs/preflight.log
+                  mkdir -p .build/logs .build/artifacts
+                  trap 'python3 ../scripts/apple/connect.py cleanup' EXIT
+                  python3 ../scripts/apple/connect.py prepare
+                  RMT_CONNECT_API_KEY_PATH="$RUNNER_TEMP/rmt-app-store-connect/AuthKey_${APP_STORE_CONNECT_API_KEY_ID}.p8" \
+                    python3 ../scripts/apple/connect.py preflight 2>&1 | tee .build/logs/preflight.log
             - name: Record skipped release
               if: steps.preflight.outputs.should_proceed == 'false'
               env:
@@ -243,10 +223,12 @@ jobs:
               with:
                   workspaces: tauri -> target
                   key: ios-upload-${{ runner.os }}-${{ hashFiles('tauri/Cargo.lock') }}
+                  save-if: ${{ github.ref == 'refs/heads/main' }}
             - name: Install native build tools
               if: steps.preflight.outputs.should_proceed == 'true'
               working-directory: tauri
               run: |
+                  set -o pipefail
                   {
                     xcode_app=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -n 1 || true)
                     if [[ -z "$xcode_app" ]]; then
@@ -263,6 +245,7 @@ jobs:
             - name: Install locked frontend and Tauri CLI dependencies
               if: steps.preflight.outputs.should_proceed == 'true'
               run: |
+                  set -o pipefail
                   npm ci
                   node node_modules/@tauri-apps/cli/tauri.js --version | tee -a tauri/.build/logs/tools.log
             - name: Generate standalone iOS project and offline resources
@@ -272,6 +255,16 @@ jobs:
               run: |
                   set -o pipefail
                   npm run apple:generate -- --ios-only --ci 2>&1 | tee tauri/.build/logs/init.log
+            - name: Prepare automatic signing and Connect API key
+              if: steps.preflight.outputs.should_proceed == 'true'
+              working-directory: tauri
+              env:
+                  APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
+                  APP_STORE_CONNECT_API_KEY_ID: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
+                  APP_STORE_CONNECT_API_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
+                  APP_STORE_CONNECT_API_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_API_PRIVATE_KEY }}
+              run: |
+                  python3 ../scripts/apple/connect.py prepare
             - name: Build and automatically sign release IPA with Tauri
               if: steps.preflight.outputs.should_proceed == 'true'
               working-directory: tauri
@@ -399,7 +392,7 @@ jobs:
                               stripped = value.strip()
                               if stripped and stripped != value:
                                   text = text.replace(stripped, replacement)
-                      text = re.sub(r'-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----', '[redacted-private-key]', text)
+                      text = re.sub(r'-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----', '[redacted-private-key]', text)
                       text = re.sub(r'eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+', '[redacted-jwt]', text)
                       text = re.sub(r'[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}', '[redacted-email]', text)
                       (output / log.name).write_text(text)

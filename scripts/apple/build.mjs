@@ -25,10 +25,11 @@ const consumerLockTimeoutMs = 15 * 60 * 1000;
 // Keep the native SwiftPM build system for affected iOS packages so their C
 // entry points remain visible to Rust in Release builds.
 export function swiftArguments(args, useNative) {
-    const triple = args[args.indexOf('--triple') + 1];
+    const index = args.indexOf('--triple');
+    const triple = index >= 0 ? args[index + 1] : undefined;
     return useNative &&
         args[0] === 'build' &&
-        args.includes('--triple') &&
+        typeof triple === 'string' &&
         triple.includes('ios') &&
         !args.includes('--build-system')
         ? [...args, '--build-system', 'native']
@@ -63,7 +64,9 @@ export const resolveAppleChannel = (channel, environment = {}, tools = {}) =>
 export function iosEnvironment(environment, { sdk, macSdk, tools, version, channel }) {
     const env = {
         ...environment,
-        PATH: `${path.join(buildRoot, 'bin')}:${path.dirname(tools.cargo)}:${path.dirname(tools.node)}:${environment.PATH}`,
+        PATH: [path.join(buildRoot, 'bin'), path.dirname(tools.cargo), path.dirname(tools.node), environment.PATH]
+            .filter(Boolean)
+            .join(path.delimiter),
         SDKROOT: sdk,
         CC_SHELL_ESCAPED_FLAGS: '1',
         CARGO_TARGET_DIR: path.join(tauriRoot, 'target'),
@@ -127,6 +130,7 @@ async function buildIos(tools, config, channel) {
             else {
                 const key = `CARGO_TARGET_${triple.toUpperCase().replaceAll('-', '_')}_RUSTFLAGS`;
                 env[key] = `${env[key] ?? env.RUSTFLAGS ?? ''} --cfg rmt_swiftpm_native`.trim();
+                delete env.RUSTFLAGS;
             }
         }
         const minimumFlag =
@@ -147,7 +151,7 @@ async function buildIos(tools, config, channel) {
 export function macosEnvironment(environment, tools, channel) {
     const env = {
         ...environment,
-        PATH: `${path.dirname(tools.cargo)}:${path.dirname(tools.node)}:${environment.PATH}`,
+        PATH: [path.dirname(tools.cargo), path.dirname(tools.node), environment.PATH].filter(Boolean).join(path.delimiter),
         CARGO_TARGET_DIR: path.join(tauriRoot, 'target'),
         RMT_APPLE_CHANNEL: resolveAppleChannel(channel, environment, tools),
     };

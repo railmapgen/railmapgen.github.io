@@ -9,14 +9,15 @@ static const NSTimeInterval RMTProbeTimeout = 3;
 static const NSTimeInterval RMTNavigationTimeout = 15;
 
 static NSTimeInterval RMTMonotonicTime(void) {
-    return (NSTimeInterval)clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / (NSTimeInterval)NSEC_PER_SEC;
+    // CLOCK_MONOTONIC_RAW advances across device sleep so throttling never
+    // falsely blocks recovery after a long locked/background session.
+    return (NSTimeInterval)clock_gettime_nsec_np(CLOCK_MONOTONIC_RAW) / (NSTimeInterval)NSEC_PER_SEC;
 }
 
 static BOOL RMTIsRecoveryURL(NSURL *url) {
-    if (!url || url.user || url.password) return NO;
-    return ([url.scheme isEqualToString:@"tauri"] && [url.host isEqualToString:@"localhost"]) ||
-        (([url.scheme isEqualToString:@"http"] || [url.scheme isEqualToString:@"https"]) &&
-            [url.host isEqualToString:@"tauri.localhost"]);
+    if (!url || url.port || url.user || url.password) return NO;
+    return [url.scheme.lowercaseString isEqualToString:@"tauri"] &&
+        [url.host.lowercaseString isEqualToString:@"localhost"];
 }
 
 static BOOL RMTIsTerminatedError(NSError *error) {
@@ -92,6 +93,45 @@ static NSString *RMTRecoveryText(NSUInteger index) {
     id delegate = self.originalDelegate;
     if ([delegate respondsToSelector:selector]) return delegate;
     return [super forwardingTargetForSelector:selector];
+}
+
+- (NSMethodSignature *)methodSignatureForSelector:(SEL)selector {
+    NSMethodSignature *signature = [super methodSignatureForSelector:selector];
+    if (signature) return signature;
+    id delegate = self.originalDelegate;
+    if (delegate) {
+        signature = [delegate methodSignatureForSelector:selector];
+        if (signature) return signature;
+    }
+    struct objc_method_description desc =
+        protocol_getMethodDescription(@protocol(WKNavigationDelegate), selector, NO, YES);
+    if (desc.name && desc.types) return [NSMethodSignature signatureWithObjCTypes:desc.types];
+    return nil;
+}
+
+- (void)forwardInvocation:(NSInvocation *)invocation {
+    id delegate = self.originalDelegate;
+    if ([delegate respondsToSelector:invocation.selector]) {
+        [invocation invokeWithTarget:delegate];
+        return;
+    }
+    // Original delegate deallocated while WebKit still held a cached selector bitmask.
+    // Satisfy policy decision handlers to avoid a WebKit completion-handler assertion.
+    if (sel_isEqual(invocation.selector, @selector(webView:decidePolicyForNavigationAction:decisionHandler:))) {
+        __unsafe_unretained void (^handler)(WKNavigationActionPolicy) = nil;
+        [invocation getArgument:&handler atIndex:4];
+        if (handler) handler(WKNavigationActionPolicyCancel);
+    } else if (sel_isEqual(invocation.selector, @selector(webView:decidePolicyForNavigationAction:preferences:decisionHandler:))) {
+        __unsafe_unretained void (^handler)(WKNavigationActionPolicy, WKWebpagePreferences *) = nil;
+        __unsafe_unretained WKWebpagePreferences *preferences = nil;
+        [invocation getArgument:&preferences atIndex:4];
+        [invocation getArgument:&handler atIndex:5];
+        if (handler) handler(WKNavigationActionPolicyCancel, preferences);
+    } else if (sel_isEqual(invocation.selector, @selector(webView:decidePolicyForNavigationResponse:decisionHandler:))) {
+        __unsafe_unretained void (^handler)(WKNavigationResponsePolicy) = nil;
+        [invocation getArgument:&handler atIndex:4];
+        if (handler) handler(WKNavigationResponsePolicyCancel);
+    }
 }
 
 - (void)setActive:(BOOL)active {
@@ -332,16 +372,17 @@ static NSString *RMTRecoveryText(NSUInteger index) {
 
 - (void)navigation:(WKNavigation *)navigation failed:(NSError *)error {
     if (!self.connected || navigation != self.currentNavigation) return;
+    self.currentNavigation = nil;
     if (RMTIsTerminatedError(error)) {
         // Unlike a duplicate process notification, a failure tied to this
         // replacement navigation conclusively ends the in-flight recovery.
         self.recovering = NO;
         [self contentProcessTerminated];
     }
-    else if (navigation == self.recoveryNavigation &&
-        !([error.domain isEqualToString:NSURLErrorDomain] && error.code == NSURLErrorCancelled)) {
+    else if (navigation == self.recoveryNavigation) {
         self.generation++;
         self.recovering = NO;
+        self.recoveryNavigation = nil;
         NSLog(@"[RMTWebViewRecovery] Recovery navigation failed (%@/%ld)", error.domain, (long)error.code);
         [self showOverlay:NO];
     }

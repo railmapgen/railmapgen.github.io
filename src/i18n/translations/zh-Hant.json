@@ -274,7 +274,7 @@
     "Your purchase is awaiting approval.": "您的購買正在等待批准。",
     "Unable to open App Store subscriptions.": "無法開啟 App Store 訂閱。",
     "App Store purchases are unavailable in this version.": "此版本無法使用 App Store 購買。",
-    "Your account changed. Please try again.": "您的帳號已變更，請重試。",
+    "Your account changed. Please try again.": "您的帳戶已變更，請重試。",
     "Unable to verify your App Store purchase. Please try again.": "無法驗證您的 App Store 購買，請重試。",
     "App Store subscriptions are not available yet. Please try again later.": "App Store 訂閱暫時無法使用，請稍後重試。",
     "Your purchase is awaiting verification. Please try restoring purchases later.": "您的購買正在等待驗證，請稍後回復購買。",
@@ -288,5 +288,15 @@
     "The subscription server environment does not match the App Store environment.": "訂閱伺服器與 App Store 的交易環境不一致。",
     "Too many App Store verification requests. Please try again later.": "App Store 交易驗證請求過於頻繁，請稍後重試。",
 
-    "Unable to connect to the App Store. Please try again.": "暫時無法連線至 App Store，請重試。"
+    "Unable to connect to the App Store. Please try again.": "暫時無法連線至 App Store，請重試。",
+    "Your App Store purchase could not be applied to this account.": "此 App Store 購買項目無法套用到目前帳戶。",
+    "App Store subscriptions require iOS 16 or macOS 13 or later.": "App Store 訂閱需要 iOS 16 或 macOS 13 以上版本。",
+    "The configured App Store in-app purchases are unavailable.": "已設定的 App Store App 內購買項目暫時無法使用。",
+    "The App Store transaction could not be verified.": "無法驗證該筆 App Store 交易。",
+    "The App Store returned an unknown purchase result.": "App Store 傳回了未知的購買結果。",
+    "An App Store purchase operation is already in progress.": "已有一項 App Store 購買操作正在進行中。",
+    "No App Store subscription products have been configured.": "尚未設定 App Store 訂閱商品。",
+    "Subscriptions are only available to the bundled application.": "訂閱功能僅限在內建應用程式中使用。",
+    "Only transactions submitted for verification can be finished.": "僅可完成已提交驗證的交易。",
+    "Unknown App Store subscription request.": "未知的 App Store 訂閱要求。"
 }

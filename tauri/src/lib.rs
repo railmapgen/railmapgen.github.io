@@ -18,6 +18,33 @@ mod updater;
 #[cfg(all(desktop, not(feature = "apple-bundle-assets")))]
 mod updater_download;
 
+#[cfg(any(target_os = "ios", target_os = "macos"))]
+pub(crate) fn is_application_url(url: &tauri::Url) -> bool {
+    url.scheme() == "tauri"
+        && url.host_str() == Some("localhost")
+        && url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
+}
+
+#[cfg(not(any(target_os = "ios", target_os = "macos")))]
+pub(crate) fn is_application_url(url: &tauri::Url) -> bool {
+    url.port().is_none()
+        && url.username().is_empty()
+        && url.password().is_none()
+        && ((url.scheme() == "tauri" && url.host_str() == Some("localhost"))
+            || (matches!(url.scheme(), "http" | "https")
+                && url.host_str() == Some("tauri.localhost")))
+}
+
+pub(crate) fn ensure_application_origin(url: tauri::Result<tauri::Url>) -> Result<(), String> {
+    let origin = url.map_err(|error| error.to_string())?;
+    if !is_application_url(&origin) {
+        return Err("This native command is only available to bundled pages".into());
+    }
+    Ok(())
+}
+
 #[cfg(any(
     target_os = "ios",
     all(target_os = "macos", feature = "apple-bundle-assets")

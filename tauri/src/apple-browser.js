@@ -54,7 +54,8 @@
     const intercept = (event, anchor) => {
         if (event.defaultPrevented || event.button !== 0 || !anchor?.getAttribute('href')) return;
         if (anchor.hasAttribute('download')) return;
-        const url = externalURL(anchor.href);
+        const href = typeof anchor.href === 'string' ? anchor.href : anchor.href?.baseVal;
+        const url = externalURL(href);
         if (!url) return;
         event.preventDefault();
         void open(url);

@@ -15,6 +15,26 @@ if (process.platform !== 'darwin') throw new Error('The native recovery tests re
 const temporary = mkdtempSync(path.join(os.tmpdir(), 'rmt-recovery-tests-'));
 let simulator;
 let succeeded = false;
+let cleanedUp = false;
+
+function cleanup() {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    if (simulator) {
+        spawnSync('xcrun', ['simctl', 'shutdown', simulator], { encoding: 'utf8' });
+        const result = spawnSync('xcrun', ['simctl', 'delete', simulator], { encoding: 'utf8' });
+        if (result.status !== 0) console.error(`Could not remove test simulator ${simulator}: ${result.stderr}`);
+    }
+    if (succeeded) rmSync(temporary, { recursive: true, force: true });
+    else console.error(`Native recovery test artifacts: ${temporary}`);
+}
+
+for (const signal of ['SIGINT', 'SIGTERM']) {
+    process.on(signal, () => {
+        cleanup();
+        process.exit(1);
+    });
+}
 
 function run(command, arguments_, { log = false } = {}) {
     const result = spawnSync(command, arguments_, {
@@ -71,8 +91,14 @@ try {
                 sources: [
                     path.join(directory, 'WebViewRecoveryTests.mm'),
                     path.resolve(directory, '../WebViewRecovery.mm'),
+                    path.resolve(directory, '../SceneDelegate.mm'),
                 ],
-                dependencies: [{ target: 'RecoveryHost' }, { sdk: 'UIKit.framework' }, { sdk: 'WebKit.framework' }],
+                dependencies: [
+                    { target: 'RecoveryHost' },
+                    { sdk: 'CoreGraphics.framework' },
+                    { sdk: 'UIKit.framework' },
+                    { sdk: 'WebKit.framework' },
+                ],
                 settings: {
                     base: {
                         PRODUCT_BUNDLE_IDENTIFIER: 'org.railmapgen.recovery-tests',
@@ -144,10 +170,5 @@ try {
     );
     succeeded = true;
 } finally {
-    if (simulator) {
-        const result = spawnSync('xcrun', ['simctl', 'delete', simulator], { encoding: 'utf8' });
-        if (result.status !== 0) console.error(`Could not remove test simulator ${simulator}: ${result.stderr}`);
-    }
-    if (succeeded) rmSync(temporary, { recursive: true, force: true });
-    else console.error(`Native recovery test artifacts: ${temporary}`);
+    cleanup();
 }

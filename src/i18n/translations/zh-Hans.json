@@ -288,5 +288,15 @@
     "The subscription server environment does not match the App Store environment.": "订阅服务器与 App Store 的交易环境不一致。",
     "Too many App Store verification requests. Please try again later.": "App Store 交易验证请求过于频繁，请稍后重试。",
 
-    "Unable to connect to the App Store. Please try again.": "暂时无法连接 App Store，请重试。"
+    "Unable to connect to the App Store. Please try again.": "暂时无法连接 App Store，请重试。",
+    "Your App Store purchase could not be applied to this account.": "此 App Store 购买无法应用到当前账号。",
+    "App Store subscriptions require iOS 16 or macOS 13 or later.": "App Store 订阅需要 iOS 16 或 macOS 13 及以上版本。",
+    "The configured App Store in-app purchases are unavailable.": "已配置的 App Store 应用内购买暂不可用。",
+    "The App Store transaction could not be verified.": "无法验证该 App Store 交易。",
+    "The App Store returned an unknown purchase result.": "App Store 返回了未知的购买结果。",
+    "An App Store purchase operation is already in progress.": "已有一项 App Store 购买操作正在进行中。",
+    "No App Store subscription products have been configured.": "尚未配置 App Store 订阅商品。",
+    "Subscriptions are only available to the bundled application.": "订阅功能仅限在内置应用中使用。",
+    "Only transactions submitted for verification can be finished.": "仅可完成已提交验证的交易。",
+    "Unknown App Store subscription request.": "未知的 App Store 订阅请求。"
 }

@@ -54,7 +54,19 @@ fn build_subscriptions() {
     } else {
         "MACOSX_DEPLOYMENT_TARGET"
     })
-    .unwrap_or_else(|_| if os == "ios" { "15.0" } else { "10.13" }.to_owned());
+    .ok()
+    .map(|value| value.trim().to_owned())
+    .filter(|value| !value.is_empty())
+    .unwrap_or_else(|| {
+        if os == "ios" {
+            "15.0"
+        } else if arch == "arm64" {
+            "11.0"
+        } else {
+            "10.15"
+        }
+        .to_owned()
+    });
     let swift_target = format!(
         "{arch}-apple-{}{version}{}",
         if os == "ios" { "ios" } else { "macosx" },
@@ -97,20 +109,22 @@ fn build_subscriptions() {
         .arg("-o")
         .arg(&archive)
         .env("SDKROOT", sdk);
-    if let Ok(workspace) = env::var("GITHUB_WORKSPACE") {
-        if !workspace.is_empty() {
-            let mapping = format!("{workspace}=/src");
-            compile
-                .args(["-file-prefix-map", &mapping])
-                .args(["-debug-prefix-map", &mapping]);
+    let is_release = env::var("PROFILE").as_deref() == Ok("release");
+    let has_ci_workspace = env::var("GITHUB_WORKSPACE")
+        .ok()
+        .is_some_and(|value| !value.is_empty());
+    if is_release || has_ci_workspace {
+        if let Ok(workspace) = env::var("GITHUB_WORKSPACE") {
+            if !workspace.is_empty() {
+                let mapping = format!("{workspace}=/src");
+                compile.args(["-file-prefix-map", &mapping]);
+            }
         }
-    }
-    if let Ok(home) = env::var("HOME") {
-        if !home.is_empty() {
-            let mapping = format!("{home}=/toolchain");
-            compile
-                .args(["-file-prefix-map", &mapping])
-                .args(["-debug-prefix-map", &mapping]);
+        if let Ok(home) = env::var("HOME") {
+            if !home.is_empty() {
+                let mapping = format!("{home}=/toolchain");
+                compile.args(["-file-prefix-map", &mapping]);
+            }
         }
     }
     // Only Debug payment configuration can report an incomplete local StoreKit

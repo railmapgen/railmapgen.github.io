@@ -3,14 +3,14 @@
 //! Export callers own temporary files until activity completion, including
 //! cancellation, after UIKit dismisses the sharing sheet.
 
-use std::{cell::RefCell, path::PathBuf, rc::Rc};
+use std::{path::PathBuf, sync::Mutex};
 
 use block2::RcBlock;
 use objc2::{
     define_class, msg_send,
     rc::{Allocated, Retained},
     runtime::{AnyClass, AnyObject, Bool},
-    DefinedClass, MainThreadMarker, MainThreadOnly, Message,
+    AnyThread, ClassType, DefinedClass, MainThreadMarker, MainThreadOnly, Message,
 };
 use objc2_foundation::{NSArray, NSError, NSObject, NSObjectProtocol, NSString, NSURL};
 use objc2_ui_kit::{
@@ -122,14 +122,16 @@ pub fn configure_viewport(window: &tauri::WebviewWindow) -> tauri::Result<()> {
 
 struct ExportItemSourceIvars {
     file_url: Retained<NSURL>,
-    image: Option<Retained<UIImage>>,
+    file_path: Retained<NSString>,
+    is_image: bool,
 }
 
 define_class!(
-    // NSObject has no additional subclassing requirements. UIKit owns and uses
-    // the source on its main thread together with the activity controller.
+    // UIKit invokes itemForActivityType: on a background NSOperationQueue for
+    // many activities and may release the item source off the main thread.
+    // All ivars are immutable Foundation objects safe to read across threads.
     #[unsafe(super = NSObject)]
-    #[thread_kind = MainThreadOnly]
+    #[thread_kind = AnyThread]
     #[ivars = ExportItemSourceIvars]
     struct RMTExportItemSource;
 
@@ -138,11 +140,13 @@ define_class!(
     unsafe impl UIActivityItemSource for RMTExportItemSource {
         #[unsafe(method_id(activityViewControllerPlaceholderItem:))]
         fn placeholder(&self, _controller: &UIActivityViewController) -> Retained<AnyObject> {
-            // An image placeholder advertises Save Image. Other activities
-            // receive the file URL below, preserving its name and exact bytes.
-            match &self.ivars().image {
-                Some(image) => as_object(image.clone()),
-                None => as_object(self.ivars().file_url.clone()),
+            // An empty UIImage placeholder advertises Save Image without
+            // eagerly decompressing a high-resolution PNG on the main thread.
+            if self.ivars().is_image {
+                let placeholder: Retained<UIImage> = unsafe { msg_send![UIImage::class(), new] };
+                as_object(placeholder)
+            } else {
+                as_object(self.ivars().file_url.clone())
             }
         }
 
@@ -155,9 +159,13 @@ define_class!(
             let save_image = activity_type
                 .map(|activity| activity == unsafe { UIActivityTypeSaveToCameraRoll })
                 .unwrap_or(false);
-            let image = self.ivars().image.as_ref().filter(|_| save_image);
+            let image = if save_image && self.ivars().is_image {
+                UIImage::imageWithContentsOfFile(&self.ivars().file_path)
+            } else {
+                None
+            };
             Some(match image {
-                Some(image) => as_object(image.clone()),
+                Some(image) => as_object(image),
                 None => as_object(self.ivars().file_url.clone()),
             })
         }
@@ -166,11 +174,15 @@ define_class!(
 
 impl RMTExportItemSource {
     fn new(
-        mtm: MainThreadMarker,
         file_url: Retained<NSURL>,
-        image: Option<Retained<UIImage>>,
+        file_path: Retained<NSString>,
+        is_image: bool,
     ) -> Retained<Self> {
-        let this = Self::alloc(mtm).set_ivars(ExportItemSourceIvars { file_url, image });
+        let this = Self::alloc().set_ivars(ExportItemSourceIvars {
+            file_url,
+            file_path,
+            is_image,
+        });
         // SAFETY: NSObject's init has the declared signature, and the ivars
         // were initialized before exposing this instance to Objective-C.
         unsafe { msg_send![super(this), init] }
@@ -239,12 +251,14 @@ pub fn present_export(
 
         let filename = NSString::from_str(filename);
         let file_url = NSURL::fileURLWithPath_isDirectory(&filename, false);
-        let image = if mime_type.starts_with("image/") && mime_type != "image/svg+xml" {
-            UIImage::imageWithContentsOfFile(&filename)
-        } else {
-            None
-        };
-        let source = RMTExportItemSource::new(mtm, file_url, image);
+        let media_type = mime_type
+            .split(';')
+            .next()
+            .unwrap_or("")
+            .trim()
+            .to_ascii_lowercase();
+        let is_image = media_type.starts_with("image/") && media_type != "image/svg+xml";
+        let source = RMTExportItemSource::new(file_url, filename, is_image);
         let items = NSArray::from_retained_slice(&[as_object(source.clone())]);
         // SAFETY: The array contains a valid UIActivityItemSource, with both
         // required methods implemented; no custom activities are supplied.
@@ -256,26 +270,30 @@ pub fn present_export(
             )
         };
 
-        // On iPad UIKit presents a popover; anchoring it within the actual
-        // WKWebView also remains valid in split view and resized windows.
+        // On iPad UIKit presents a popover; anchor within the active presenter's
+        // view hierarchy so it stays valid even above modal controllers.
         if let Some(popover) = controller.popoverPresentationController() {
-            popover.setSourceView(Some(view));
-            let mut rectangle = view.bounds();
+            let anchor_view = presenter.viewIfLoaded();
+            let target_view: &UIView = anchor_view.as_deref().unwrap_or(view);
+            popover.setSourceView(Some(target_view));
+            let mut rectangle = target_view.bounds();
             rectangle.origin.x += rectangle.size.width / 2.0;
             rectangle.origin.y += rectangle.size.height / 2.0;
             rectangle.size.width = 1.0;
             rectangle.size.height = 1.0;
             popover.setSourceRect(rectangle);
+            // UIPopoverArrowDirection(0) suppresses stray arrows on a centered anchor.
+            let _: () = unsafe { msg_send![&*popover, setPermittedArrowDirections: 0usize] };
         }
 
-        let activity_completion = Rc::new(RefCell::new(Some(completion)));
+        let activity_completion = Mutex::new(Some(completion));
         let handler = RcBlock::new(
             move |_activity: *mut UIActivityType,
                   completed: Bool,
                   _returned_items: *mut NSArray,
                   error: *mut NSError| {
-                // Keep the source (and its decoded image) alive through the
-                // activity. Capturing no controller avoids a retain cycle.
+                // Keep the source alive through the activity. Capturing no
+                // controller avoids a retain cycle.
                 let _source = &source;
                 let result = if error.is_null() {
                     Ok(completed.as_bool())
@@ -285,7 +303,7 @@ pub fn present_export(
                 };
                 // UIKit has dismissed the sheet before this completion, so the
                 // owner may now clean up its file and present the next export.
-                let callback = activity_completion.borrow_mut().take();
+                let callback = activity_completion.lock().ok().and_then(|mut guard| guard.take());
                 if let Some(callback) = callback {
                     callback(result);
                 }

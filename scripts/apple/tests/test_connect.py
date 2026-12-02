@@ -164,7 +164,11 @@ class ConnectTests(unittest.TestCase):
                 {
                     "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategoryFileTimestamp",
                     "NSPrivacyAccessedAPITypeReasons": ["C617.1"],
-                }
+                },
+                {
+                    "NSPrivacyAccessedAPIType": "NSPrivacyAccessedAPICategorySystemBootTime",
+                    "NSPrivacyAccessedAPITypeReasons": ["35F9.1"],
+                },
             ],
         }
 
@@ -191,6 +195,8 @@ class ConnectTests(unittest.TestCase):
         (app / "PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps(self.make_privacy_manifest()))
         (app / "Rail Map Toolkit").write_bytes(bytes.fromhex("cffaedfe") + b"device binary")
         (app / "embedded.mobileprovision").write_bytes(b"public signed profile")
+        (app / "assets/fonts").mkdir(parents=True, exist_ok=True)
+        (app / "assets/fonts/Vegur-Regular.ttf").write_bytes(b"font")
         for component in ("", *connect.CHILDREN):
             resource = app / "assets/ui" / component
             resource.mkdir(parents=True, exist_ok=True)
@@ -493,18 +499,18 @@ class ConnectTests(unittest.TestCase):
                 self.assertEqual(payload["data"]["id"], "build-42")
                 return {}
             if method == "GET" and path == "/apps/app-1/reviewSubmissions":
-                return {"data": [{"id": "sub-stale", "attributes": {"state": "UNRESOLVED_ISSUES"}}]}
-            if method == "PATCH" and path == "/reviewSubmissions/sub-stale":
-                self.assertIs(payload["data"]["attributes"]["canceled"], True)
-                return {"data": {"id": "sub-stale"}}
-            if method == "POST" and path == "/reviewSubmissions":
-                return {"data": {"id": "sub-new"}}
+                return {"data": [{"id": "sub-existing", "attributes": {"state": "READY_FOR_REVIEW"}}]}
+            if method == "GET" and path == "/reviewSubmissions/sub-existing/items":
+                return {"data": [{"id": "item-stale"}]}
+            if method == "DELETE" and path == "/reviewSubmissionItems/item-stale":
+                return {}
             if method == "POST" and path == "/reviewSubmissionItems":
+                self.assertEqual(payload["data"]["relationships"]["reviewSubmission"]["data"]["id"], "sub-existing")
                 self.assertEqual(payload["data"]["relationships"]["appStoreVersion"]["data"]["id"], "ver-new")
                 return {"data": {"id": "item-1"}}
-            if method == "PATCH" and path == "/reviewSubmissions/sub-new":
+            if method == "PATCH" and path == "/reviewSubmissions/sub-existing":
                 self.assertIs(payload["data"]["attributes"]["submitted"], True)
-                return {"data": {"id": "sub-new"}}
+                return {"data": {"id": "sub-existing"}}
             raise AssertionError(f"Unexpected API call: {method} {path}")
 
         client = FakeClient(handler)
@@ -542,6 +548,98 @@ class ConnectTests(unittest.TestCase):
         ))
         with self.assertRaisesRegex(connect.ConnectError, "failed Apple processing"):
             connect.submit(self.environment, tauri_root=tauri, client=client, poll_interval=1, timeout=10, sleep=lambda _: None)
+
+    def test_connect_client_does_not_retry_non_idempotent_post(self):
+        attempts = {"count": 0}
+
+        class FailingPostOpener:
+            def open(self, req, timeout=None):
+                attempts["count"] += 1
+                raise urllib.error.HTTPError(req.full_url, 503, "Unavailable", {}, io.BytesIO(b"{}"))
+
+        client = connect.ConnectClient(
+            self.root / "fake.p8",
+            "KEY1234567",
+            "12345678-1234-1234-1234-123456789abc",
+            opener=FailingPostOpener(),
+            sleep=lambda _s: None,
+        )
+        client._token = "tok"
+        client._token_exp = 9_999_999_999
+        with self.assertRaises(connect.ConnectError):
+            client.request("POST", "/reviewSubmissions", payload={"data": {}})
+        self.assertEqual(attempts["count"], 1)
+
+    def test_preflight_paginates_versions_and_recognizes_app_version_state(self):
+        tauri = self.root / "workspace/tauri"
+        tauri.mkdir(parents=True)
+        (tauri.parent / "package.json").write_text(json.dumps({"version": "3.2.49"}))
+        self.environment["RMT_RELEASE_MODE"] = "publish"
+
+        def handler(method, path, query, payload):
+            if path == "/apps":
+                return {"data": [{"id": "app-1", "attributes": {"bundleId": connect.BUNDLE_ID}}]}
+            if path == "/apps/app-1/appStoreVersions":
+                return {
+                    "data": [{"id": "ver-0", "attributes": {"versionString": "3.2.48", "appVersionState": "READY_FOR_DISTRIBUTION"}}],
+                    "links": {"next": "https://api.appstoreconnect.apple.com/v1/apps/app-1/appStoreVersions?cursor=p2"},
+                }
+            if path == "https://api.appstoreconnect.apple.com/v1/apps/app-1/appStoreVersions?cursor=p2":
+                return {"data": [{"id": "ver-1", "attributes": {"versionString": "3.2.49", "appVersionState": "WAITING_FOR_EXPORT_COMPLIANCE"}}]}
+            raise AssertionError(f"Unexpected call: {method} {path}")
+
+        with patch("builtins.print"):
+            self.assertFalse(connect.preflight(self.environment, tauri, client=FakeClient(handler)))
+
+    def test_submit_skips_whats_new_on_first_version_and_clears_earliest_release_date(self):
+        tauri = self.root / "workspace/tauri"
+        artifacts = tauri / ".build/artifacts"
+        artifacts.mkdir(parents=True)
+        (tauri.parent / "package.json").write_text(json.dumps({"version": "1.0.0"}))
+        (artifacts / "ui-sources.json").write_text(
+            json.dumps({"appVersion": "1.0.0", "sources": [{"component": "rmg", "version": "1.0.0"}]})
+        )
+        self.environment["RMT_RELEASE_MODE"] = "publish"
+        patched_version = {}
+
+        def handler(method, path, query, payload):
+            if path == "/apps":
+                return {"data": [{"id": "app-1", "attributes": {"bundleId": connect.BUNDLE_ID}}]}
+            if path == "/builds":
+                return {"data": [{"id": "build-1", "attributes": {"processingState": "VALID", "usesNonExemptEncryption": False}}]}
+            if path == "/apps/app-1/appStoreVersions":
+                return {
+                    "data": [{
+                        "id": "ver-1",
+                        "attributes": {
+                            "versionString": "0.9.0",
+                            "appVersionState": "PREPARE_FOR_SUBMISSION",
+                            "releaseType": "SCHEDULED",
+                            "earliestReleaseDate": "2027-01-01T00:00:00Z",
+                        },
+                    }]
+                }
+            if method == "PATCH" and path == "/appStoreVersions/ver-1":
+                patched_version.update(payload["data"]["attributes"])
+                return {"data": {"id": "ver-1"}}
+            if method == "PATCH" and path == "/appStoreVersions/ver-1/relationships/build":
+                return {}
+            if method == "GET" and path == "/apps/app-1/reviewSubmissions":
+                return {"data": []}
+            if method == "POST" and path == "/reviewSubmissions":
+                return {"data": {"id": "sub-1"}}
+            if method == "POST" and path == "/reviewSubmissionItems":
+                return {"data": {"id": "item-1"}}
+            if method == "PATCH" and path == "/reviewSubmissions/sub-1":
+                return {"data": {"id": "sub-1"}}
+            raise AssertionError(f"Unexpected call: {method} {path}")
+
+        with patch("builtins.print"):
+            record = connect.submit(self.environment, tauri_root=tauri, client=FakeClient(handler), poll_interval=1, timeout=10, sleep=lambda _: None)
+        self.assertEqual(record["localesUpdated"], [])
+        self.assertEqual(patched_version["versionString"], "1.0.0")
+        self.assertEqual(patched_version["releaseType"], "AFTER_APPROVAL")
+        self.assertIsNone(patched_version["earliestReleaseDate"])
 
 
 if __name__ == "__main__":

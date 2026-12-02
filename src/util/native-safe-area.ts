@@ -165,16 +165,41 @@ export const installNativeSafeAreaBridge = (rootDocument: Document = document): 
         });
     };
 
+    const layoutSelector =
+        'iframe, [data-rmt-menu-button], [data-rmt-auxiliary], .rm-window, .rmg-window, .rm-window__header, .rmg-window__header';
+    const isRelevantNode = (node: Node) =>
+        node instanceof Element && (node.matches(layoutSelector) || Boolean(node.querySelector(layoutSelector)));
+
     const observeDocument = (owner: Document) => {
         if (documents.has(owner)) return;
-        const observer = new MutationObserver(schedule);
+        const observer = new MutationObserver(records => {
+            for (const record of records) {
+                if (record.type === 'attributes') {
+                    const target = record.target;
+                    if (
+                        target === owner.documentElement ||
+                        (target instanceof Element && target.matches(layoutSelector))
+                    ) {
+                        schedule();
+                        return;
+                    }
+                } else if (record.type === 'childList') {
+                    for (const node of [...record.addedNodes, ...record.removedNodes]) {
+                        if (isRelevantNode(node)) {
+                            schedule();
+                            return;
+                        }
+                    }
+                }
+            }
+        });
         observer.observe(owner.documentElement, {
             childList: true,
             subtree: true,
             attributes: true,
             attributeFilter: ['class', 'style', 'data-rmt-notch-side', 'data-rmt-device'],
         });
-        owner.addEventListener('scroll', schedule, true);
+        owner.addEventListener('scroll', schedule, { capture: true, passive: true });
         owner.addEventListener('transitionend', schedule, true);
         owner.defaultView?.addEventListener('resize', schedule);
         documents.set(owner, () => {

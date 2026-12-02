@@ -1,6 +1,7 @@
 """Prepare automatic signing, verify a signed IPA, submit to App Store Connect, and clean up credentials."""
 
 import base64
+import http.client
 import json
 import os
 from pathlib import Path
@@ -27,12 +28,15 @@ MACHO_MAGIC = {bytes.fromhex(value) for value in (
 ASC_API_HOST = "api.appstoreconnect.apple.com"
 ASC_API_BASE = f"https://{ASC_API_HOST}/v1"
 ASC_JWT_TTL_SECONDS = 900
+ASC_JWT_CLOCK_SKEW_SECONDS = 30
 ASC_HTTP_TIMEOUT_SECONDS = 30
 ASC_HTTP_MAX_RETRIES = 3
 ASC_RETRYABLE_STATUSES = {429, 500, 502, 503, 504}
+ASC_RETRYABLE_METHODS = {"GET", "HEAD", "PUT", "DELETE", "PATCH"}
 BUILD_POLL_INTERVAL_SECONDS = 30
 BUILD_POLL_TIMEOUT_SECONDS = 1500
 WHATS_NEW_MAX_LENGTH = 4000
+BUILD_NUMBER_RE = re.compile(r"^(0|[1-9]\d*)(\.(0|[1-9]\d*)){0,2}$")
 
 EDITABLE_VERSION_STATES = {
     "PREPARE_FOR_SUBMISSION",
@@ -41,21 +45,19 @@ EDITABLE_VERSION_STATES = {
     "METADATA_REJECTED",
     "INVALID_BINARY",
 }
-NON_EDITABLE_VERSION_STATES = {
+RELEASED_VERSION_STATES = {
     "READY_FOR_SALE",
-    "WAITING_FOR_REVIEW",
-    "IN_REVIEW",
-    "PENDING_DEVELOPER_RELEASE",
-    "PENDING_APPLE_RELEASE",
-    "PROCESSING_FOR_APP_STORE",
-    "PREORDER_READY_FOR_SALE",
+    "READY_FOR_DISTRIBUTION",
+    "REPLACED_WITH_NEW_VERSION",
+    "DEVELOPER_REMOVED_FROM_SALE",
+    "REMOVED_FROM_SALE",
 }
-ACTIVE_REVIEW_SUBMISSION_STATES = {"WAITING_FOR_REVIEW", "IN_REVIEW"}
-DRAFT_REVIEW_SUBMISSION_STATES = {"READY_FOR_REVIEW", "UNRESOLVED_ISSUES"}
+ACTIVE_REVIEW_SUBMISSION_STATES = {"WAITING_FOR_REVIEW", "IN_REVIEW", "CANCELING", "COMPLETING"}
+REUSABLE_REVIEW_SUBMISSION_STATES = {"READY_FOR_REVIEW", "UNRESOLVED_ISSUES"}
 
 JWT_RE = re.compile(r"eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+")
 EMAIL_RE = re.compile(r"[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}")
-PRIVATE_KEY_RE = re.compile(r"-----BEGIN PRIVATE KEY-----[\s\S]*?-----END PRIVATE KEY-----")
+PRIVATE_KEY_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z ]*PRIVATE KEY-----")
 
 
 class ConnectError(Exception):
@@ -172,7 +174,7 @@ def der_to_raw_ecdsa_signature(der, size=32):
 def sign_jwt(key_path, key_id, issuer_id, now=None):
     key_file = Path(key_path)
     check(key_file.is_file(), "App Store Connect API key file is missing.")
-    issued = int(time.time() if now is None else now)
+    issued = int(time.time()) - ASC_JWT_CLOCK_SKEW_SECONDS if now is None else int(now)
     header = {"alg": "ES256", "kid": key_id, "typ": "JWT"}
     payload = {
         "iss": issuer_id,
@@ -237,13 +239,22 @@ class ConnectClient:
         return sanitize_text(f"App Store Connect API error (HTTP {status}): {summary}", self.secrets)
 
     def request(self, method, path, query=None, payload=None):
-        check(path.startswith("/"), "Invalid App Store Connect API path.")
-        url = f"{ASC_API_BASE}{path}"
-        if query:
-            url = f"{url}?{urllib.parse.urlencode(query)}"
-        parsed = urllib.parse.urlparse(url)
-        check(parsed.scheme == "https" and parsed.hostname == ASC_API_HOST, "Invalid App Store Connect API endpoint.")
+        if path.startswith("https://"):
+            parsed = urllib.parse.urlparse(path)
+            check(
+                parsed.scheme == "https" and parsed.hostname == ASC_API_HOST and parsed.path.startswith("/v1/"),
+                "Invalid App Store Connect API endpoint.",
+            )
+            url = path
+        else:
+            check(path.startswith("/"), "Invalid App Store Connect API path.")
+            url = f"{ASC_API_BASE}{path}"
+            if query:
+                url = f"{url}?{urllib.parse.urlencode(query)}"
+            parsed = urllib.parse.urlparse(url)
+            check(parsed.scheme == "https" and parsed.hostname == ASC_API_HOST, "Invalid App Store Connect API endpoint.")
         body = None if payload is None else json.dumps(payload).encode("utf-8")
+        can_retry = method.upper() in ASC_RETRYABLE_METHODS
 
         for attempt in range(ASC_HTTP_MAX_RETRIES):
             headers = {
@@ -259,7 +270,7 @@ class ConnectClient:
                     return json.loads(raw.decode("utf-8")) if raw else {}
             except urllib.error.HTTPError as error:
                 raw_error = error.read() if error.fp else b""
-                if error.code in ASC_RETRYABLE_STATUSES and attempt + 1 < ASC_HTTP_MAX_RETRIES:
+                if can_retry and error.code in ASC_RETRYABLE_STATUSES and attempt + 1 < ASC_HTTP_MAX_RETRIES:
                     retry_after = error.headers.get("Retry-After") if error.headers else None
                     try:
                         delay = min(30.0, max(1.0, float(retry_after))) if retry_after else float(2 ** (attempt + 1))
@@ -268,8 +279,8 @@ class ConnectClient:
                     self.sleep(delay)
                     continue
                 raise ConnectError(self._format_api_error(error.code, raw_error)) from None
-            except (urllib.error.URLError, TimeoutError) as error:
-                if attempt + 1 < ASC_HTTP_MAX_RETRIES:
+            except (urllib.error.URLError, TimeoutError, http.client.HTTPException, OSError) as error:
+                if can_retry and attempt + 1 < ASC_HTTP_MAX_RETRIES:
                     self.sleep(float(2 ** (attempt + 1)))
                     continue
                 raise ConnectError(
@@ -348,6 +359,34 @@ def render_release_notes(locale, manifest, config=None):
     return rendered
 
 
+def version_state(item):
+    attrs = item.get("attributes", {})
+    return attrs.get("appVersionState") or attrs.get("appStoreState") or ""
+
+
+def list_all(client, path, query=None, max_pages=20):
+    items = []
+    next_path = path
+    next_query = query
+    for _ in range(max_pages):
+        response = client.request("GET", next_path, query=next_query)
+        items.extend(response.get("data", []))
+        next_link = (response.get("links") or {}).get("next")
+        if not next_link:
+            return items
+        next_path = next_link
+        next_query = None
+    raise ConnectError("App Store Connect pagination exceeded safety limit.")
+
+
+def validate_build_number(value):
+    check(
+        isinstance(value, str) and value.strip() == value and bool(BUILD_NUMBER_RE.fullmatch(value)),
+        "RMT_APPLE_BUILD_NUMBER must contain one to three dot-separated integers without leading zeros.",
+    )
+    return value
+
+
 def find_app_id(client):
     response = client.request("GET", "/apps", query={"filter[bundleId]": BUNDLE_ID, "limit": "5"})
     apps = response.get("data", [])
@@ -359,20 +398,23 @@ def find_app_id(client):
 def prepare(environment):
     release_mode = required(environment, "RMT_RELEASE_MODE")
     export_options(release_mode, "")
+    if environment.get("RMT_APPLE_BUILD_NUMBER"):
+        validate_build_number(environment["RMT_APPLE_BUILD_NUMBER"])
     team = required(environment, "APPLE_DEVELOPMENT_TEAM")
     check(bool(re.fullmatch(r"[A-Z0-9]{10}", team)), "APPLE_DEVELOPMENT_TEAM must be a 10-character team ID.")
     key_id = required(environment, "APP_STORE_CONNECT_API_KEY_ID")
     check(bool(re.fullmatch(r"[A-Z0-9]{10}", key_id)), "APP_STORE_CONNECT_API_KEY_ID must be a 10-character key ID.")
     validate_uuid(required(environment, "APP_STORE_CONNECT_API_ISSUER_ID"), "APP_STORE_CONNECT_API_ISSUER_ID must be a UUID.")
-    key = required(environment, "APP_STORE_CONNECT_API_PRIVATE_KEY").strip()
+    key = required(environment, "APP_STORE_CONNECT_API_PRIVATE_KEY").replace("\r\n", "\n").replace("\r", "\n").strip()
     check(key.startswith("-----BEGIN PRIVATE KEY-----") and key.endswith("-----END PRIVATE KEY-----"), "APP_STORE_CONNECT_API_PRIVATE_KEY must contain the contents of the .p8 file.")
     github_env = Path(required(environment, "GITHUB_ENV"))
     root = signing_root(environment)
     check(not root.exists() and not root.is_symlink(), "The temporary Connect signing directory already exists.")
     root.mkdir(mode=0o700, parents=True)
     api_key = root / f"AuthKey_{key_id}.p8"
-    api_key.write_text(key + "\n", encoding="utf-8")
-    api_key.chmod(0o600)
+    fd = os.open(api_key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+        stream.write(key + "\n")
     options_file = root / "ExportOptions.plist"
     options_file.write_bytes(plistlib.dumps(export_options(release_mode, team)))
     values = {
@@ -388,6 +430,8 @@ def prepare(environment):
 def preflight(environment, tauri_root=None, client=None):
     release_mode = required(environment, "RMT_RELEASE_MODE")
     export_options(release_mode, "")
+    if environment.get("RMT_APPLE_BUILD_NUMBER"):
+        validate_build_number(environment["RMT_APPLE_BUILD_NUMBER"])
     if release_mode != "publish":
         write_github_output(environment, {"should_proceed": "true", "skip_reason": ""})
         print(f"Preflight skipped for release mode {release_mode}.")
@@ -397,28 +441,28 @@ def preflight(environment, tauri_root=None, client=None):
     client = client or make_client(environment)
     app_id = find_app_id(client)
 
-    versions = client.request(
-        "GET",
+    versions = list_all(
+        client,
         f"/apps/{app_id}/appStoreVersions",
         query={"filter[platform]": "IOS", "limit": "50"},
-    ).get("data", [])
+    )
     for item in versions:
         attrs = item.get("attributes", {})
-        state = attrs.get("appStoreState", "")
-        if attrs.get("versionString") == version and state in NON_EDITABLE_VERSION_STATES:
+        state = version_state(item)
+        if attrs.get("versionString") == version and state not in EDITABLE_VERSION_STATES:
             reason = (
-                f"Version {version} is already in state {state} on App Store Connect; "
+                f"Version {version} is already in state {state or 'UNKNOWN'} on App Store Connect; "
                 "bump package.json version before publishing a new App Store release."
             )
             write_github_output(environment, {"should_proceed": "false", "skip_reason": reason})
             print(f"::notice::{reason}")
             return False
 
-    submissions = client.request(
-        "GET",
+    submissions = list_all(
+        client,
         f"/apps/{app_id}/reviewSubmissions",
-        query={"filter[platform]": "IOS", "filter[state]": ",".join(sorted(ACTIVE_REVIEW_SUBMISSION_STATES)), "limit": "10"},
-    ).get("data", [])
+        query={"filter[platform]": "IOS", "filter[state]": ",".join(sorted(ACTIVE_REVIEW_SUBMISSION_STATES)), "limit": "50"},
+    )
     if submissions:
         state = submissions[0].get("attributes", {}).get("state", "IN_REVIEW")
         reason = f"An iOS App Review submission is already active ({state}); skipping automated release."
@@ -449,13 +493,18 @@ def verify_privacy_manifest(privacy_path):
     check(privacy.get("NSPrivacyTracking") is False, "PrivacyInfo.xcprivacy must set NSPrivacyTracking to false.")
     accessed = privacy.get("NSPrivacyAccessedAPITypes")
     check(isinstance(accessed, list), "PrivacyInfo.xcprivacy is missing NSPrivacyAccessedAPITypes.")
-    has_file_timestamp = any(
-        isinstance(entry, dict)
-        and entry.get("NSPrivacyAccessedAPIType") == "NSPrivacyAccessedAPICategoryFileTimestamp"
-        and "C617.1" in (entry.get("NSPrivacyAccessedAPITypeReasons") or [])
-        for entry in accessed
+    required_reasons = (
+        ("NSPrivacyAccessedAPICategoryFileTimestamp", "C617.1"),
+        ("NSPrivacyAccessedAPICategorySystemBootTime", "35F9.1"),
     )
-    check(has_file_timestamp, "PrivacyInfo.xcprivacy must declare NSPrivacyAccessedAPICategoryFileTimestamp (C617.1).")
+    for api_type, reason in required_reasons:
+        declared = any(
+            isinstance(entry, dict)
+            and entry.get("NSPrivacyAccessedAPIType") == api_type
+            and reason in (entry.get("NSPrivacyAccessedAPITypeReasons") or [])
+            for entry in accessed
+        )
+        check(declared, f"PrivacyInfo.xcprivacy must declare {api_type} ({reason}).")
 
 
 def verify_app(environment, tauri_root, app):
@@ -492,12 +541,21 @@ def verify_app(environment, tauri_root, app):
         check("rmt-native-edge-to-edge" in html.read_text(), "A bundled application is missing the native adapter.")
         runtime_info = json.loads(html.with_name("info.json").read_text())
         check(runtime_info.get("instance") == "AppStore", "A bundled application has the wrong runtime instance.")
+    ui_sources_path = ui / "_rmt-native/ui-sources.json"
+    if ui_sources_path.is_file():
+        ui_sources = json.loads(ui_sources_path.read_text())
+        check(
+            all(source.get("kind") != "local" for source in ui_sources.get("sources", [])),
+            "IPA includes a local resource override.",
+        )
+    fonts = app / "assets/fonts"
+    check(fonts.is_dir() and any(fonts.iterdir()), "IPA is missing bundled fonts.")
     check(not list(ui.rglob(".git")), "IPA includes bundled Git metadata.")
     private_paths = [environment[name].encode() for name in ("HOME", "GITHUB_WORKSPACE") if environment.get(name)]
     for path in app.rglob("*"):
         check(path.suffix.lower() not in PRIVATE_SUFFIXES, "IPA includes a private signing file.")
         check(path.suffix.lower() not in {".dsym", ".bcsymbolmap"}, "IPA includes debug symbols in the application.")
-        if path.is_file():
+        if path.is_file() and not path.is_symlink():
             with path.open("rb") as stream:
                 is_macho = stream.read(4) in MACHO_MAGIC
             if is_macho:
@@ -532,31 +590,36 @@ def wait_for_build(client, app_id, version, build_number, poll_interval=BUILD_PO
 
 
 def ensure_app_store_version(client, app_id, version):
-    versions = client.request(
-        "GET",
+    versions = list_all(
+        client,
         f"/apps/{app_id}/appStoreVersions",
         query={"filter[platform]": "IOS", "limit": "50"},
-    ).get("data", [])
+    )
+    has_released_version = any(version_state(item) in RELEASED_VERSION_STATES for item in versions)
     for item in versions:
         attrs = item.get("attributes", {})
-        if attrs.get("versionString") == version and attrs.get("appStoreState") in NON_EDITABLE_VERSION_STATES:
+        state = version_state(item)
+        if attrs.get("versionString") == version and state not in EDITABLE_VERSION_STATES:
             raise ConnectError(
-                f"Version {version} is already in state {attrs.get('appStoreState')} on App Store Connect."
+                f"Version {version} is already in state {state or 'UNKNOWN'} on App Store Connect."
             )
 
-    editable = [item for item in versions if item.get("attributes", {}).get("appStoreState") in EDITABLE_VERSION_STATES]
+    editable = [item for item in versions if version_state(item) in EDITABLE_VERSION_STATES]
     exact = next((item for item in editable if item.get("attributes", {}).get("versionString") == version), None)
     target = exact or (editable[0] if editable else None)
     if target:
+        target_attrs = target.get("attributes", {})
         attrs = {"releaseType": "AFTER_APPROVAL"}
-        if target.get("attributes", {}).get("versionString") != version:
+        if target_attrs.get("versionString") != version:
             attrs["versionString"] = version
+        if target_attrs.get("releaseType") == "SCHEDULED" or target_attrs.get("earliestReleaseDate"):
+            attrs["earliestReleaseDate"] = None
         updated = client.request(
             "PATCH",
             f"/appStoreVersions/{target['id']}",
             payload={"data": {"type": "appStoreVersions", "id": target["id"], "attributes": attrs}},
         )
-        return updated.get("data", target)["id"]
+        return updated.get("data", target)["id"], has_released_version
 
     created = client.request(
         "POST",
@@ -575,7 +638,7 @@ def ensure_app_store_version(client, app_id, version):
             }
         },
     )
-    return created["data"]["id"]
+    return created["data"]["id"], has_released_version
 
 
 def submit(
@@ -591,7 +654,7 @@ def submit(
     check(release_mode == "publish", "submit is only valid when RMT_RELEASE_MODE is publish.")
     tauri_root = Path(tauri_root or Path.cwd())
     version = json.loads((tauri_root.parent / "package.json").read_text(encoding="utf-8"))["version"]
-    build_number = required(environment, "RMT_APPLE_BUILD_NUMBER")
+    build_number = validate_build_number(required(environment, "RMT_APPLE_BUILD_NUMBER"))
     manifest = json.loads((tauri_root / ".build/artifacts/ui-sources.json").read_text(encoding="utf-8"))
     notes_config = load_release_notes_config()
     client = client or make_client(environment)
@@ -616,30 +679,31 @@ def submit(
             payload={"data": {"type": "builds", "id": build_id, "attributes": {"usesNonExemptEncryption": False}}},
         )
 
-    version_id = ensure_app_store_version(client, app_id, version)
+    version_id, has_released_version = ensure_app_store_version(client, app_id, version)
 
-    localizations = client.request(
-        "GET",
-        f"/appStoreVersions/{version_id}/appStoreVersionLocalizations",
-        query={"limit": "50"},
-    ).get("data", [])
-    check(bool(localizations), "App Store version has no localizations to update.")
     updated_locales = []
-    for loc in localizations:
-        locale = loc.get("attributes", {}).get("locale", "en-US")
-        whats_new = render_release_notes(locale, manifest, config=notes_config)
-        client.request(
-            "PATCH",
-            f"/appStoreVersionLocalizations/{loc['id']}",
-            payload={
-                "data": {
-                    "type": "appStoreVersionLocalizations",
-                    "id": loc["id"],
-                    "attributes": {"whatsNew": whats_new},
-                }
-            },
+    if has_released_version:
+        localizations = list_all(
+            client,
+            f"/appStoreVersions/{version_id}/appStoreVersionLocalizations",
+            query={"limit": "50"},
         )
-        updated_locales.append(locale)
+        check(bool(localizations), "App Store version has no localizations to update.")
+        for loc in localizations:
+            locale = loc.get("attributes", {}).get("locale", "en-US")
+            whats_new = render_release_notes(locale, manifest, config=notes_config)
+            client.request(
+                "PATCH",
+                f"/appStoreVersionLocalizations/{loc['id']}",
+                payload={
+                    "data": {
+                        "type": "appStoreVersionLocalizations",
+                        "id": loc["id"],
+                        "attributes": {"whatsNew": whats_new},
+                    }
+                },
+            )
+            updated_locales.append(locale)
 
     client.request(
         "PATCH",
@@ -647,30 +711,29 @@ def submit(
         payload={"data": {"type": "builds", "id": build_id}},
     )
 
-    drafts = client.request(
-        "GET",
+    reusable = list_all(
+        client,
         f"/apps/{app_id}/reviewSubmissions",
-        query={"filter[platform]": "IOS", "filter[state]": ",".join(sorted(DRAFT_REVIEW_SUBMISSION_STATES)), "limit": "10"},
-    ).get("data", [])
-    for draft in drafts:
-        client.request(
-            "PATCH",
-            f"/reviewSubmissions/{draft['id']}",
-            payload={"data": {"type": "reviewSubmissions", "id": draft["id"], "attributes": {"canceled": True}}},
-        )
-
-    submission = client.request(
-        "POST",
-        "/reviewSubmissions",
-        payload={
-            "data": {
-                "type": "reviewSubmissions",
-                "attributes": {"platform": "IOS"},
-                "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
-            }
-        },
-    )["data"]
-    submission_id = submission["id"]
+        query={"filter[platform]": "IOS", "filter[state]": ",".join(sorted(REUSABLE_REVIEW_SUBMISSION_STATES)), "limit": "50"},
+    )
+    if reusable:
+        submission_id = reusable[0]["id"]
+        existing_items = list_all(client, f"/reviewSubmissions/{submission_id}/items", query={"limit": "50"})
+        for item in existing_items:
+            client.request("DELETE", f"/reviewSubmissionItems/{item['id']}")
+    else:
+        submission = client.request(
+            "POST",
+            "/reviewSubmissions",
+            payload={
+                "data": {
+                    "type": "reviewSubmissions",
+                    "attributes": {"platform": "IOS"},
+                    "relationships": {"app": {"data": {"type": "apps", "id": app_id}}},
+                }
+            },
+        )["data"]
+        submission_id = submission["id"]
 
     client.request(
         "POST",
@@ -709,9 +772,10 @@ def submit(
 
 def cleanup(environment):
     root = signing_root(environment)
+    check(not root.is_symlink(), "Refusing to clean an unexpected signing directory.")
     if not root.exists():
         return
-    check(root.is_dir() and not root.is_symlink(), "Refusing to clean an unexpected signing directory.")
+    check(root.is_dir(), "Refusing to clean an unexpected signing directory.")
     shutil.rmtree(root)
     print("Removed temporary App Store Connect API key.")
 

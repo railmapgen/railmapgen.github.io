@@ -106,10 +106,10 @@ export async function main([command, ...args] = process.argv.slice(2)) {
 if (
     process.argv[1] &&
     existsSync(process.argv[1]) &&
-    realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)
+    realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))
 ) {
-    main().catch(() => {
-        console.error('Apple command failed.');
+    main().catch(error => {
+        console.error(error instanceof Error ? error.message : String(error));
         process.exitCode = 1;
     });
 }

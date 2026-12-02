@@ -9,9 +9,8 @@ import AppKit
 #endif
 
 private func isBundledSubscriptionURL(_ url: URL?) -> Bool {
-    guard let url else { return false }
-    return (url.scheme == "tauri" && url.host == "localhost") ||
-        (["http", "https"].contains(url.scheme ?? "") && url.host == "tauri.localhost")
+    guard let url, url.port == nil, url.user == nil, url.password == nil else { return false }
+    return url.scheme?.lowercased() == "tauri" && url.host?.lowercased() == "localhost"
 }
 
 #if RMT_TESTFLIGHT
@@ -100,18 +99,8 @@ private func subscriptionConfiguration(refreshOnFailure: Bool = false) async thr
         if refreshOnFailure {
             // Only explicit user actions (purchase/restore) may trigger an App Store refresh prompt.
             logSubscriptionError(error)
-            do {
-                let environment = try await verifiedSubscriptionEnvironment(refresh: true)
-                return ["channel": subscriptionBuildChannel, "environment": environment, "environmentSource": "appTransaction"]
-            } catch {
-                #if RMT_DEVELOPMENT
-                if let failure = error as? SubscriptionError, case .testflightEnvironment = failure { throw error }
-                logSubscriptionError(error)
-                return ["channel": subscriptionBuildChannel, "environment": "SANDBOX", "environmentSource": "development"]
-                #else
-                throw error
-                #endif
-            }
+            let environment = try await verifiedSubscriptionEnvironment(refresh: true)
+            return ["channel": subscriptionBuildChannel, "environment": environment, "environmentSource": "appTransaction"]
         }
         #if RMT_DEVELOPMENT
         // A verified production install remains invalid for a TestFlight build.
@@ -184,9 +173,15 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         switch type {
         case "hasPendingTransactions":
             Task {
+                // Best-effort non-prompting environment filter so stale transactions from another
+                // environment (e.g. Sandbox leftover after installing a Production build) do not
+                // cause repeated foreground refresh loops.
+                let expectedEnvironment = try? await verifiedSubscriptionEnvironment(refresh: false)
                 for await result in StoreKit.Transaction.unfinished {
                     guard case .verified(let transaction) = result,
-                          transaction.productType == .nonRenewable else { continue }
+                          transaction.productType == .nonRenewable,
+                          let txEnv = subscriptionEnvironment(transaction.environment) else { continue }
+                    if let expectedEnvironment, txEnv != expectedEnvironment { continue }
                     replyHandler(["hasPendingTransactions": true], nil)
                     return
                 }
@@ -218,16 +213,27 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
                     let environment = try await authorizeEnvironment(body)
                     startTransactionUpdates()
                     let requested = Set(ids)
-                    var transactions = [String: [String: String]]()
+                    let expectedToken = (body["appAccountToken"] as? String).flatMap(UUID.init(uuidString:))
+                    var transactions = [String: (Date, UInt64, [String: String])]()
                     for await result in StoreKit.Transaction.unfinished {
                         guard case .verified(let transaction) = result,
                               transaction.productType == .nonRenewable,
                               requested.contains(transaction.productID),
                               subscriptionEnvironment(transaction.environment) == environment else { continue }
-                        transactions[String(transaction.id)] = transactionPayload(transaction, result.jwsRepresentation)
+                        if let expectedToken, let token = transaction.appAccountToken, token != expectedToken {
+                            continue
+                        }
+                        transactions[String(transaction.id)] = (
+                            transaction.purchaseDate,
+                            transaction.id,
+                            transactionPayload(transaction, result.jwsRepresentation)
+                        )
                     }
                     deliveredTransactionIDs.formUnion(transactions.keys)
-                    replyHandler(["transactions": Array(transactions.values)], nil)
+                    let sorted = transactions.values
+                        .sorted { ($0.0, $0.1) < ($1.0, $1.1) }
+                        .map(\.2)
+                    replyHandler(["transactions": sorted], nil)
                 } catch {
                     replySubscriptionError(error, reply: replyHandler)
                 }
@@ -337,7 +343,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
                 guard let product = fetched.first(where: { $0.id == productID && $0.type == .nonRenewable }) else {
                     throw SubscriptionError.unavailableProducts
                 }
-                let result = try await presentPurchaseSheet(for: product, webView: webView)
+                let appAccountToken = (body["appAccountToken"] as? String).flatMap(UUID.init(uuidString:))
+                let result = try await presentPurchaseSheet(for: product, webView: webView, appAccountToken: appAccountToken)
                 switch result {
                 case .success(let verification):
                     guard case .verified(let transaction) = verification else {
@@ -371,17 +378,25 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
     }
 
     @available(iOS 16.0, macOS 13.0, *)
-    private func presentPurchaseSheet(for product: Product, webView: WKWebView) async throws -> Product.PurchaseResult {
-        #if os(iOS)
-        if #available(iOS 18.2, *), let scene = webView.window?.windowScene {
-            return try await product.purchase(confirmIn: scene)
+    private func presentPurchaseSheet(
+        for product: Product,
+        webView: WKWebView,
+        appAccountToken: UUID? = nil
+    ) async throws -> Product.PurchaseResult {
+        var options = Set<Product.PurchaseOption>()
+        if let appAccountToken {
+            options.insert(.appAccountToken(appAccountToken))
         }
-        return try await product.purchase()
+        #if os(iOS)
+        if #available(iOS 17.0, *), let scene = webView.window?.windowScene {
+            return try await product.purchase(confirmIn: scene, options: options)
+        }
+        return try await product.purchase(options: options)
         #elseif os(macOS)
         if #available(macOS 15.2, *), let window = webView.window {
-            return try await product.purchase(confirmIn: window)
+            return try await product.purchase(confirmIn: window, options: options)
         }
-        return try await product.purchase()
+        return try await product.purchase(options: options)
         #endif
     }
 
@@ -404,27 +419,38 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
                 startTransactionUpdates()
                 try await AppStore.sync()
                 let requested = Set(ids)
-                var transactions = [String: [String: String]]()
+                var transactions = [String: (Date, UInt64, [String: String])]()
                 for await result in StoreKit.Transaction.unfinished {
                     guard case .verified(let transaction) = result,
                           transaction.productType == .nonRenewable,
                           requested.contains(transaction.productID),
                           subscriptionEnvironment(transaction.environment) == environment else { continue }
-                    transactions[String(transaction.id)] = transactionPayload(transaction, result.jwsRepresentation)
+                    transactions[String(transaction.id)] = (
+                        transaction.purchaseDate,
+                        transaction.id,
+                        transactionPayload(transaction, result.jwsRepresentation)
+                    )
                 }
                 for await result in StoreKit.Transaction.currentEntitlements {
                     guard case .verified(let transaction) = result,
                           transaction.productType == .nonRenewable,
                           requested.contains(transaction.productID),
                           subscriptionEnvironment(transaction.environment) == environment else { continue }
-                    transactions[String(transaction.id)] = transactionPayload(transaction, result.jwsRepresentation)
+                    transactions[String(transaction.id)] = (
+                        transaction.purchaseDate,
+                        transaction.id,
+                        transactionPayload(transaction, result.jwsRepresentation)
+                    )
                 }
                 if transactions.isEmpty {
                     reply(["status": "empty", "transactions": []], nil)
                     return
                 }
                 deliveredTransactionIDs.formUnion(transactions.keys)
-                reply(["status": "restored", "transactions": Array(transactions.values)], nil)
+                let sorted = transactions.values
+                    .sorted { ($0.0, $0.1) < ($1.0, $1.1) }
+                    .map(\.2)
+                reply(["status": "restored", "transactions": sorted], nil)
             } catch {
                 replySubscriptionError(error, reply: reply)
             }
@@ -473,8 +499,8 @@ private enum SubscriptionError: Int, LocalizedError, CustomNSError {
 
 /// Rust calls this on the platform UI thread after receiving the live WKWebView.
 @_cdecl("RMTRegisterSubscriptionsWebView")
-public func RMTRegisterSubscriptionsWebView(_ pointer: UnsafeMutableRawPointer) {
-    guard #available(iOS 14.0, macOS 11.0, *) else { return }
+public func RMTRegisterSubscriptionsWebView(_ pointer: UnsafeMutableRawPointer?) {
+    guard let pointer, #available(iOS 14.0, macOS 11.0, *) else { return }
     let webView = Unmanaged<WKWebView>.fromOpaque(pointer).takeUnretainedValue()
     MainActor.assumeIsolated { RMTSubscriptions.shared.register(webView) }
 }

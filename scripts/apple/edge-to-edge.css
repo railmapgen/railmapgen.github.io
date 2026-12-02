@@ -7,7 +7,6 @@ html.rmt-native-edge-to-edge {
     --rmt-safe-area-left: 0px;
 }
 
-html.rmt-native-edge-to-edge,
 .rmt-native-edge-to-edge body,
 .rmt-native-edge-to-edge #root {
     margin: 0;
@@ -22,7 +21,10 @@ html.rmt-native-edge-to-edge,
 }
 
 html.rmt-native-edge-to-edge:not([data-rmt-component='host']) {
+    margin: 0;
+    width: 100%;
     height: var(--rmt-viewport-height);
+    box-sizing: border-box;
     overscroll-behavior: none;
 }
 
@@ -47,7 +49,7 @@ html.rmt-native-edge-to-edge:not([data-rmt-component='host']) {
 /* Viewport units are local to the iframe, which already excludes the host's
    physical cutout and keyboard. Keep the iOS 15 fallback for portal sizing. */
 .rmt-native-edge-to-edge:not([data-rmt-component='host']) .mantine-Modal-root:not([data-full-screen]) {
-    --modal-y-offset: calc(var(--rmt-viewport-height) * 0.05);
+    --modal-y-offset: calc(var(--rmt-viewport-height) * 0.05) !important;
 }
 
 .rmt-native-edge-to-edge:not([data-rmt-component='host'])

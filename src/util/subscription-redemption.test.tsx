@@ -93,7 +93,7 @@ describe('subscription redemption entry', () => {
                 isRedeemModalOpen: false,
             });
             act(() => store.dispatch(login(loginInfo)));
-            expect(screen.getByRole('button', { name: 'Redeem' })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Get subscription' })).toBeInTheDocument();
             expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         }
     );
@@ -584,11 +584,15 @@ describe('Apple subscription purchase and delivery', () => {
                   })
         );
         const purchase = purchaseAppleSubscription(store);
-        await waitFor(() => expect(closePurchase).toBeTypeOf('function'));
-        await expect(purchaseAppleSubscription(store)).resolves.toBe('cancelled');
-        expect(postMessage).toHaveBeenCalledTimes(2);
-        closePurchase({ status: 'cancelled', transactions: [] });
-        await purchase;
+        try {
+            await waitFor(() => expect(closePurchase).toBeTypeOf('function'));
+            await expect(purchaseAppleSubscription(store)).resolves.toBe('busy');
+            await expect(restoreAppleSubscriptions(store)).resolves.toBe('busy');
+            expect(postMessage).toHaveBeenCalledTimes(2);
+        } finally {
+            closePurchase({ status: 'cancelled', transactions: [] });
+            await purchase;
+        }
     });
 
     it('does not announce refunded entitlements as successfully delivered', async () => {
@@ -1076,6 +1080,42 @@ describe('Apple subscription purchase and delivery', () => {
                 [{ type: 'recover', productIDs, allowedEnvironments: ['SANDBOX'] }],
             ]);
             expect(postMessage).toHaveBeenLastCalledWith({ type: 'finish', transactionIDs: [transaction.id] });
+        } finally {
+            dispose();
+        }
+    });
+
+    it('still refreshes entitlements if visibilitychange fires while finishing a delivered transaction', async () => {
+        const store = createLoggedInStore();
+        let pending = true;
+        let resolveFinish!: (value: unknown) => void;
+        postMessage.mockImplementation(message => {
+            if (message.type === 'hasPendingTransactions') return Promise.resolve({ hasPendingTransactions: pending });
+            if (message.type === 'configuration') return Promise.resolve(stableConfiguration);
+            if (message.type === 'recover') return Promise.resolve({ transactions: pending ? [transaction] : [] });
+            if (message.type === 'finish') {
+                pending = false;
+                return new Promise(resolve => {
+                    resolveFinish = resolve;
+                });
+            }
+            return Promise.resolve({});
+        });
+        vi.mocked(apiFetch).mockImplementation(async endpoint => {
+            if (endpoint === API_ENDPOINT.APPLE_IAP_CONTEXT) return response(context);
+            if (endpoint === API_ENDPOINT.APPLE_IAP_TRANSACTIONS) return response(delivery);
+            return response({ subscriptions });
+        });
+        const dispose = installAppleSubscriptions(store);
+        try {
+            await waitFor(() => expect(resolveFinish).toBeTypeOf('function'));
+            Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+            document.dispatchEvent(new Event('visibilitychange'));
+            resolveFinish({ status: 'finished' });
+            await waitFor(() =>
+                expect(rmgRuntime.postEvent).toHaveBeenCalledExactlyOnceWith('SUBSCRIPTION_REDEEMED', undefined)
+            );
+            expect(store.getState().account.activeSubscriptions.RMP_CLOUD).toBe(subscriptions[0].expires);
         } finally {
             dispose();
         }

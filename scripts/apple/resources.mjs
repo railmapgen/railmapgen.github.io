@@ -79,7 +79,7 @@ export function detectAdapter(component, version, source) {
 /** Route published child styles through the host-owned, already-consumed insets. */
 export function normalizeChildSafeArea(source, { component, version, filename }) {
     const normalized = source.replace(
-        /\benv\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,\s*([^()]*?))?\)/gi,
+        /\benv\(\s*safe-area-inset-(top|right|bottom|left)\s*(?:,\s*([^(),;'"`\r\n{}]*?))?\)/gi,
         (literal, edge, fallback) =>
             fallback !== undefined && !fallback.trim() ? literal : `var(--rmt-safe-area-${edge.toLowerCase()},0px)`
     );
@@ -102,7 +102,7 @@ export function injectNativeLayout(html, component, adapter) {
         if (classes)
             attributes = attributes.replace(
                 classes[0],
-                `class=${classes[1]}${classes[2]} rmt-native-edge-to-edge${classes[1]}`
+                () => `class=${classes[1]}${classes[2]} rmt-native-edge-to-edge${classes[1]}`
             );
         else attributes += ' class="rmt-native-edge-to-edge"';
         return `<html${attributes} data-rmt-component="${component}" data-rmt-native-adapter="${adapter.family}:${adapter.revision}">`;
@@ -111,11 +111,13 @@ export function injectNativeLayout(html, component, adapter) {
     if (/<meta\b[^>]*\bname\s*=\s*["']viewport["'][^>]*>/i.test(html)) {
         html = html.replace(/<meta\b[^>]*\bname\s*=\s*["']viewport["'][^>]*>/i, meta => {
             const content = meta.match(/\bcontent\s*=\s*(["'])(.*?)\1/i);
-            const viewport =
-                content?.[2].replace(/(?:^|,)\s*viewport-fit\s*=\s*[^,]+/gi, '').replace(/^\s*,/, '') ??
-                'width=device-width, initial-scale=1';
-            const attribute = `content="${viewport}, viewport-fit=cover"`;
-            return content ? meta.replace(content[0], attribute) : meta.replace(/\s*\/?>$/, ` ${attribute} />`);
+            const cleaned = (content?.[2] ?? 'width=device-width, initial-scale=1')
+                .replace(/(?:^|,)\s*viewport-fit\s*=\s*[^,]+/gi, '')
+                .replace(/^\s*,\s*/, '')
+                .trim();
+            const viewport = cleaned ? `${cleaned}, viewport-fit=cover` : 'viewport-fit=cover';
+            const attribute = `content="${viewport}"`;
+            return content ? meta.replace(content[0], () => attribute) : meta.replace(/\s*\/?>$/, ` ${attribute} />`);
         });
     } else
         html = html.replace(
@@ -293,7 +295,7 @@ async function copyApplication(source, destination) {
 
 async function normalizeChildApplication(directory, component, version) {
     for await (const filename of files(directory)) {
-        if (!['.css', '.js', '.html'].includes(path.extname(filename).toLowerCase())) continue;
+        if (!['.css', '.js', '.mjs', '.html'].includes(path.extname(filename).toLowerCase())) continue;
         const source = await readFile(filename, 'utf8');
         const normalized = normalizeChildSafeArea(source, {
             component,
@@ -306,7 +308,7 @@ async function normalizeChildApplication(directory, component, version) {
 
 async function adaptApplication(directory, component, adapter) {
     for await (const filename of files(directory)) {
-        if (path.extname(filename) === '.html') {
+        if (path.extname(filename).toLowerCase() === '.html') {
             const html = await readFile(filename, 'utf8');
             // Public bundles also contain verification tokens and HTML snippets,
             // which are resources rather than application documents.
@@ -410,11 +412,6 @@ async function prepareResourcesLocked({ refreshAssets, buildHost, offline, root 
             sources: applications.map(({ cache, ...application }) => application),
         };
         await writeFile(path.join(stage, assetDirectory, 'ui-sources.json'), JSON.stringify(manifest, null, 2) + '\n');
-        await mkdir(path.join(root, 'tauri/.build/artifacts'), { recursive: true });
-        await writeFile(
-            path.join(root, 'tauri/.build/artifacts/ui-sources.json'),
-            JSON.stringify(manifest, null, 2) + '\n'
-        );
         await rm(backup, { recursive: true, force: true });
         const hadOutput = await exists(output);
         if (hadOutput) await rename(output, backup);
@@ -425,6 +422,11 @@ async function prepareResourcesLocked({ refreshAssets, buildHost, offline, root 
             throw error;
         }
         await rm(backup, { recursive: true, force: true });
+        await mkdir(path.join(root, 'tauri/.build/artifacts'), { recursive: true });
+        await writeFile(
+            path.join(root, 'tauri/.build/artifacts/ui-sources.json'),
+            JSON.stringify(manifest, null, 2) + '\n'
+        );
         console.log(
             `Prepared Apple offline resources: local host ${pkg.version}, ${applications.length} child applications (${Object.keys(localApplications).length} local).`
         );

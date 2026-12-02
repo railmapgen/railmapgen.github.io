@@ -143,8 +143,8 @@ html.rmt-native-edge-to-edge.rmt-shared-viewport
 }
 
 html.rmt-native-edge-to-edge.rmt-shared-viewport .mantine-Modal-root:not([data-full-screen]) {
-    --modal-x-offset: calc(var(--rmt-host-viewport-width) * 0.05);
-    --modal-y-offset: calc(var(--rmt-host-viewport-height) * 0.05);
+    --modal-x-offset: calc(var(--rmt-host-viewport-width) * 0.05) !important;
+    --modal-y-offset: calc(var(--rmt-host-viewport-height) * 0.05) !important;
 }
 
 html.rmt-native-edge-to-edge.rmt-shared-viewport .mantine-Modal-root:not([data-full-screen]) .mantine-Modal-content {

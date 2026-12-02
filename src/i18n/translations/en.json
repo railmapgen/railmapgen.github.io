@@ -67,10 +67,10 @@
     },
 
     "CookiesModal": {
-        "header": "Cookies on this website",
-        "text1": "At RMG we use cookies to help ensure that our website and services are able to function properly. These cookies are necessary and so are set automatically.",
+        "header": "Cookies in this application",
+        "text1": "At RMG we use cookies to help ensure that our application and services are able to function properly. These cookies are necessary and so are set automatically.",
         "text2": "We would also like to use some cookies to:",
-        "item1": "improve our website based on how you use it",
+        "item1": "improve our application based on how you use it",
         "text3": "These cookies are optional. If you'd like to accept all optional cookies, select 'Accept all cookies'. If you'd like to reject them, select 'Reject'.",
         "accept": "Accept all cookies",
         "reject": "Reject"
@@ -125,5 +125,15 @@
     "The subscription server environment does not match the App Store environment.": "The subscription server environment does not match the App Store environment.",
     "Too many App Store verification requests. Please try again later.": "Too many App Store verification requests. Please try again later.",
 
-    "Unable to connect to the App Store. Please try again.": "Unable to connect to the App Store. Please try again."
+    "Unable to connect to the App Store. Please try again.": "Unable to connect to the App Store. Please try again.",
+    "Your App Store purchase could not be applied to this account.": "Your App Store purchase could not be applied to this account.",
+    "App Store subscriptions require iOS 16 or macOS 13 or later.": "App Store subscriptions require iOS 16 or macOS 13 or later.",
+    "The configured App Store in-app purchases are unavailable.": "The configured App Store in-app purchases are unavailable.",
+    "The App Store transaction could not be verified.": "The App Store transaction could not be verified.",
+    "The App Store returned an unknown purchase result.": "The App Store returned an unknown purchase result.",
+    "An App Store purchase operation is already in progress.": "An App Store purchase operation is already in progress.",
+    "No App Store subscription products have been configured.": "No App Store subscription products have been configured.",
+    "Subscriptions are only available to the bundled application.": "Subscriptions are only available to the bundled application.",
+    "Only transactions submitted for verification can be finished.": "Only transactions submitted for verification can be finished.",
+    "Unknown App Store subscription request.": "Unknown App Store subscription request."
 }

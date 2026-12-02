@@ -137,6 +137,23 @@ export const apiFetch = async (apiEndpoint: API_ENDPOINT | string, init?: Reques
     return rep;
 };
 
+/** Safari 15 compatible timeout signal (AbortSignal.timeout requires Safari 16+). */
+export const createTimeoutSignal = (timeoutMs: number): { signal: AbortSignal; cleanup: () => void } => {
+    if (typeof AbortSignal !== 'undefined' && typeof AbortSignal.timeout === 'function') {
+        return { signal: AbortSignal.timeout(timeoutMs), cleanup: () => {} };
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+        const error = new Error('The operation timed out.');
+        error.name = 'TimeoutError';
+        controller.abort(error);
+    }, timeoutMs);
+    return {
+        signal: controller.signal,
+        cleanup: () => clearTimeout(timer),
+    };
+};
+
 /**
  * All token refreshes should be handled here instead of mixed in each request.
  * On load, check the token and refresh it if necessary in initAccountStore.
@@ -151,12 +168,18 @@ const refreshToken = async (refreshToken: string) => {
         'Content-Type': string;
         Authorization?: string;
     };
-    const refreshRep = await fetch(`${API_URL}${API_ENDPOINT.AUTH_REFRESH}`, {
-        method: 'POST',
-        headers: defaultHeaders,
-        body: JSON.stringify({ refreshToken }),
-        signal: AbortSignal.timeout(10000),
-    });
+    const { signal, cleanup } = createTimeoutSignal(10000);
+    let refreshRep: Response;
+    try {
+        refreshRep = await fetch(`${API_URL}${API_ENDPOINT.AUTH_REFRESH}`, {
+            method: 'POST',
+            headers: defaultHeaders,
+            body: JSON.stringify({ refreshToken }),
+            signal,
+        });
+    } finally {
+        cleanup();
+    }
     if (refreshRep.status !== 200) {
         throw new Error(`Failed to refresh token with status ${refreshRep.status}: ${await refreshRep.text()}`);
     }
@@ -197,6 +220,11 @@ export const checkTokenAndRefresh = async (store: RootStore, force = false) => {
     logger.debug(`Current time: ${new Date()}, access token expires time: ${expires}`);
     if (force || new Date().getTime() > expires.getTime()) {
         logger.debug(`Token expires on ${expires} needs to be refreshed on ${new Date()}`);
+        if (!account.refreshToken) {
+            logger.debug('Missing refresh token, logout!');
+            store.dispatch(logout());
+            return;
+        }
         const refreshExpires = new Date(account.refreshExpires!);
         if (new Date().getTime() > refreshExpires.getTime()) {
             logger.debug(`Refresh token expires on ${refreshExpires}, logout!`);

@@ -49,14 +49,35 @@
             requestAnimationFrame(update);
         }
     };
-    new MutationObserver(schedule).observe(root, {
+    const layoutSelector = '.rm-window, .rmg-window, .rm-window__header, .rmg-window__header';
+    const isRelevantNode = node =>
+        node?.nodeType === 1 && (node.matches?.(layoutSelector) || Boolean(node.querySelector?.(layoutSelector)));
+    const onMutations = records => {
+        for (const record of records) {
+            if (record.type === 'attributes') {
+                const target = record.target;
+                if (target === root || target?.matches?.(layoutSelector)) {
+                    schedule();
+                    return;
+                }
+            } else if (record.type === 'childList') {
+                for (const node of [...record.addedNodes, ...record.removedNodes]) {
+                    if (isRelevantNode(node)) {
+                        schedule();
+                        return;
+                    }
+                }
+            }
+        }
+    };
+    new MutationObserver(onMutations).observe(root, {
         childList: true,
         subtree: true,
         attributes: true,
         attributeFilter: ['class', 'style'],
     });
     window.addEventListener('resize', schedule);
-    document.addEventListener('scroll', schedule, true);
+    document.addEventListener('scroll', schedule, { capture: true, passive: true });
     document.addEventListener('transitionend', schedule, true);
     document.addEventListener('visibilitychange', schedule);
     schedule();

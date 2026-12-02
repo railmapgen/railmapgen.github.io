@@ -46,11 +46,16 @@ test('the shared CLI imports without side effects and rejects invalid input befo
     );
     const filename = fileURLToPath(entry);
     assert.match(execFileSync(process.execPath, [filename, '--help'], { encoding: 'utf8' }), /generate[\s\S]*swift/);
-    for (const args of [['missing-command'], ['generate', '--invalid'], ['resources', '--invalid'], ['build']]) {
+    for (const [args, pattern] of [
+        [['missing-command'], /Unknown Apple command/],
+        [['generate', '--invalid'], /Unknown option/],
+        [['resources', '--invalid'], /Unknown option/],
+        [['build'], /Choose an Apple build operation/],
+    ]) {
         const result = spawnSync(process.execPath, [filename, ...args], { encoding: 'utf8' });
         assert.equal(result.status, 1, result.stderr);
         assert.equal(result.stdout, '');
-        assert.equal(result.stderr, 'Apple command failed.\n');
+        assert.match(result.stderr, pattern);
     }
 });
 
@@ -394,7 +399,7 @@ test('CLI rejects invalid channel selections before generating or building', asy
         const result = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
         assert.equal(result.status, 1, result.stderr);
         assert.equal(result.stdout, '');
-        assert.equal(result.stderr, 'Apple command failed.\n');
+        assert.match(result.stderr, /Choose .*stable or TestFlight/);
     }
     await assert.rejects(generate({ channel: 'preview' }), /Choose stable or TestFlight/);
 });
@@ -407,7 +412,8 @@ test('CLI failures do not log environment-derived channel values', () => {
     });
     assert.equal(result.status, 1, result.stderr);
     assert.equal(result.stdout, '');
-    assert.equal(result.stderr, 'Apple command failed.\n');
+    assert.match(result.stderr, /Unsupported Apple channel/);
+    assert.doesNotMatch(result.stderr, /private-test-channel-sentinel/);
 });
 
 test('Xcode exposes the selected channel independently of Debug and Release', () => {
@@ -498,7 +504,7 @@ test('invalid build numbers fail before project generation or resource preparati
         const result = spawnSync(process.execPath, [cli, ...args], { encoding: 'utf8' });
         assert.equal(result.status, 1, result.stderr);
         assert.equal(result.stdout, '');
-        assert.equal(result.stderr, 'Apple command failed.\n');
+        assert.match(result.stderr, /build number/);
     }
     const result = spawnSync(process.execPath, [cli, 'generate'], {
         encoding: 'utf8',
@@ -506,7 +512,7 @@ test('invalid build numbers fail before project generation or resource preparati
     });
     assert.equal(result.status, 1, result.stderr);
     assert.equal(result.stdout, '');
-    assert.equal(result.stderr, 'Apple command failed.\n');
+    assert.match(result.stderr, /build number/);
     await assert.rejects(generate({ buildNumber: 'invalid' }), /build number/);
 });
 

@@ -8,6 +8,10 @@
 @interface RMTViewportProbe : UIView
 @property(nonatomic, weak) RMTSceneDelegate *owner;
 @property(nonatomic, weak) WKWebView *webView;
+@property(nonatomic) CGRect lastBounds;
+@property(nonatomic) BOOL hasPublishedInsets;
+@property(nonatomic) UIEdgeInsets lastPublishedInsets;
+- (void)resetPublishedInsets;
 @end
 
 @interface RMTViewportMessageProxy : NSObject <WKScriptMessageHandler>
@@ -46,6 +50,13 @@ static BOOL RMTIsIPhoneDuo(void) {
 }
 
 @implementation RMTViewportProbe
++ (BOOL)requiresConstraintBasedLayout {
+    return YES;
+}
+- (void)resetPublishedInsets {
+    self.hasPublishedInsets = NO;
+    [self setNeedsUpdateConstraints];
+}
 - (void)didMoveToWindow {
     [super didMoveToWindow];
     UIWindow *window = self.window;
@@ -63,45 +74,53 @@ static BOOL RMTIsIPhoneDuo(void) {
 }
 - (void)layoutSubviews {
     [super layoutSubviews];
-    [self setNeedsUpdateConstraints];
+    if (!CGRectEqualToRect(self.bounds, self.lastBounds)) {
+        self.lastBounds = self.bounds;
+        [self setNeedsUpdateConstraints];
+    }
 }
 - (void)updateConstraints {
-    [super updateConstraints];
-    if (self.traitCollection.userInterfaceIdiom != UIUserInterfaceIdiomPad) return;
-    UIEdgeInsets insets = self.safeAreaInsets;
+    if (self.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
+        UIEdgeInsets insets = self.safeAreaInsets;
 #if __IPHONE_OS_VERSION_MAX_ALLOWED >= 270100
-    if (@available(iOS 27.1, *)) {
-        // UIKit's measured regions include window-button touch margins. The
-        // host crops one shared content viewport below the top obstructions;
-        // the native WebView itself still covers the complete window.
-        // The app's 40pt header only identifies adjacent chrome, not inset size.
-        NSMutableArray<UIViewReservedRegion *> *rowControls = [NSMutableArray array];
-        for (UIViewReservedRegion *region in [self reservedRegionsOfKind:[UIViewReservedRegionKind occlusionRegionKind]]) {
-            if (!region.active) continue;
-            CGRect clipped = CGRectIntersection(self.bounds, region.frame);
-            if (CGRectIsEmpty(clipped) || CGRectIsNull(clipped)) continue;
-            BOOL fullHeight = CGRectGetMinY(clipped) <= CGRectGetMinY(self.bounds) && CGRectGetMaxY(clipped) >= CGRectGetMaxY(self.bounds);
-            BOOL fullWidth = CGRectGetMinX(clipped) <= CGRectGetMinX(self.bounds) && CGRectGetMaxX(clipped) >= CGRectGetMaxX(self.bounds);
-            // A vertical system strip is a horizontal exclusion, not a toolbar
-            // height. Ignore regions covering the whole window (e.g. overlays).
-            if (fullHeight && !fullWidth) {
-                if (CGRectGetMinX(clipped) <= CGRectGetMinX(self.bounds)) insets.left = MAX(insets.left, CGRectGetMaxX(clipped));
-                if (CGRectGetMaxX(clipped) >= CGRectGetMaxX(self.bounds)) insets.right = MAX(insets.right, self.bounds.size.width - CGRectGetMinX(clipped));
-            } else if (fullWidth && !fullHeight) {
-                if (CGRectGetMinY(clipped) <= CGRectGetMinY(self.bounds)) insets.top = MAX(insets.top, CGRectGetMaxY(clipped));
-                if (CGRectGetMaxY(clipped) >= CGRectGetMaxY(self.bounds)) insets.bottom = MAX(insets.bottom, self.bounds.size.height - CGRectGetMinY(clipped));
-            } else if (!fullHeight && !fullWidth) {
-                CGRect control = UIEdgeInsetsInsetRect(region.frame, region.margins);
-                if (!CGRectIsEmpty(control) && control.size.height <= 40) [rowControls addObject:region];
+        if (@available(iOS 27.1, *)) {
+            // UIKit's measured regions include window-button touch margins. The
+            // host crops one shared content viewport below the top obstructions;
+            // the native WebView itself still covers the complete window.
+            // The app's 40pt header only identifies adjacent chrome, not inset size.
+            NSMutableArray<UIViewReservedRegion *> *rowControls = [NSMutableArray array];
+            for (UIViewReservedRegion *region in [self reservedRegionsOfKind:[UIViewReservedRegionKind occlusionRegionKind]]) {
+                if (!region.active) continue;
+                CGRect clipped = CGRectIntersection(self.bounds, region.frame);
+                if (CGRectIsEmpty(clipped) || CGRectIsNull(clipped)) continue;
+                BOOL fullHeight = CGRectGetMinY(clipped) <= CGRectGetMinY(self.bounds) && CGRectGetMaxY(clipped) >= CGRectGetMaxY(self.bounds);
+                BOOL fullWidth = CGRectGetMinX(clipped) <= CGRectGetMinX(self.bounds) && CGRectGetMaxX(clipped) >= CGRectGetMaxX(self.bounds);
+                // A vertical system strip is a horizontal exclusion, not a toolbar
+                // height. Ignore regions covering the whole window (e.g. overlays).
+                if (fullHeight && !fullWidth) {
+                    if (CGRectGetMinX(clipped) <= CGRectGetMinX(self.bounds)) insets.left = MAX(insets.left, CGRectGetMaxX(clipped));
+                    if (CGRectGetMaxX(clipped) >= CGRectGetMaxX(self.bounds)) insets.right = MAX(insets.right, self.bounds.size.width - CGRectGetMinX(clipped));
+                } else if (fullWidth && !fullHeight) {
+                    if (CGRectGetMinY(clipped) <= CGRectGetMinY(self.bounds)) insets.top = MAX(insets.top, CGRectGetMaxY(clipped));
+                    if (CGRectGetMaxY(clipped) >= CGRectGetMaxY(self.bounds)) insets.bottom = MAX(insets.bottom, self.bounds.size.height - CGRectGetMinY(clipped));
+                } else if (!fullHeight && !fullWidth) {
+                    CGRect control = UIEdgeInsetsInsetRect(region.frame, region.margins);
+                    if (!CGRectIsEmpty(control) && control.size.height <= 40) [rowControls addObject:region];
+                }
             }
+            CGRect toolbar = CGRectMake(0, 0, self.bounds.size.width, insets.top + 40);
+            for (UIViewReservedRegion *region in rowControls)
+                if (CGRectIntersectsRect(toolbar, region.frame))
+                    insets.top = MAX(insets.top, CGRectGetMaxY(CGRectIntersection(self.bounds, region.frame)));
         }
-        CGRect toolbar = CGRectMake(0, 0, self.bounds.size.width, insets.top + 40);
-        for (UIViewReservedRegion *region in rowControls)
-            if (CGRectIntersectsRect(toolbar, region.frame))
-                insets.top = MAX(insets.top, CGRectGetMaxY(CGRectIntersection(self.bounds, region.frame)));
-    }
 #endif
-    [self.owner publishInsets:insets forWebView:self.webView];
+        if (!self.hasPublishedInsets || !UIEdgeInsetsEqualToEdgeInsets(self.lastPublishedInsets, insets)) {
+            self.hasPublishedInsets = YES;
+            self.lastPublishedInsets = insets;
+            [self.owner publishInsets:insets forWebView:self.webView];
+        }
+    }
+    [super updateConstraints];
 }
 @end
 
@@ -133,8 +152,17 @@ static BOOL RMTIsIPhoneDuo(void) {
     } else if (self.window.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPhone) {
         device = @"phone";
         side = @"top";
-        if (self.scene.interfaceOrientation == UIInterfaceOrientationLandscapeRight) side = @"left";
-        if (self.scene.interfaceOrientation == UIInterfaceOrientationLandscapeLeft) side = @"right";
+        UIInterfaceOrientation orientation;
+        if (@available(iOS 16.0, *)) {
+            orientation = self.scene.effectiveGeometry.interfaceOrientation;
+        } else {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+            orientation = self.scene.interfaceOrientation;
+#pragma clang diagnostic pop
+        }
+        if (orientation == UIInterfaceOrientationLandscapeRight) side = @"left";
+        if (orientation == UIInterfaceOrientationLandscapeLeft) side = @"right";
     } else if (self.window.traitCollection.userInterfaceIdiom == UIUserInterfaceIdiomPad) {
         device = @"pad";
     }
@@ -148,7 +176,7 @@ static BOOL RMTIsIPhoneDuo(void) {
 - (void)handleViewportMessage:(WKScriptMessage *)message {
     if (message.frameInfo.mainFrame) {
         [self publishNotchSide:message.webView];
-        [[self.viewportProbes objectForKey:message.webView] setNeedsUpdateConstraints];
+        [[self.viewportProbes objectForKey:message.webView] resetPublishedInsets];
     }
 }
 
@@ -177,7 +205,7 @@ static BOOL RMTIsIPhoneDuo(void) {
             RMTViewportMessageProxy *proxy = [[RMTViewportMessageProxy alloc] init];
             proxy.owner = self;
             [controller addScriptMessageHandler:proxy name:@"rmtViewport"];
-            NSString *source = @"window.webkit.messageHandlers.rmtViewport.postMessage(null);";
+            NSString *source = @"window.webkit?.messageHandlers?.rmtViewport?.postMessage(null);";
             BOOL installed = NO;
             for (WKUserScript *script in controller.userScripts)
                 if ([script.source isEqualToString:source]) installed = YES;
@@ -240,7 +268,19 @@ static BOOL RMTIsIPhoneDuo(void) {
         UIViewController *controller = self.window.rootViewController;
         self.window.rootViewController = nil;
         self.window.windowScene = self.scene;
-        self.window.frame = self.scene.coordinateSpace.bounds;
+        CGRect sceneBounds;
+#if __IPHONE_OS_VERSION_MAX_ALLOWED >= 260000
+        if (@available(iOS 26.0, *)) {
+            sceneBounds = self.scene.effectiveGeometry.coordinateSpace.bounds;
+        } else
+#endif
+        {
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wdeprecated-declarations"
+            sceneBounds = self.scene.coordinateSpace.bounds;
+#pragma clang diagnostic pop
+        }
+        self.window.frame = sceneBounds;
         self.window.rootViewController = controller;
     }
     UIView *root = self.window.rootViewController.view;

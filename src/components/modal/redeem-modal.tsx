@@ -1,4 +1,4 @@
-import { Button, Modal, Table, TextInput, UnstyledButton } from '@mantine/core';
+import { Button, Modal, Table, TextInput, UnstyledButton, useComputedColorScheme } from '@mantine/core';
 import { useFocusWithin, useHover, useMediaQuery } from '@mantine/hooks';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -19,15 +19,6 @@ import {
     SUBSCRIPTION_REDEEMED,
 } from '../../util/subscription-redemption';
 
-const guideColors = {
-    surface: 'light-dark(#ffffff, #1c212b)',
-    text: 'light-dark(#263044, #e3e8ef)',
-    muted: 'light-dark(#778091, #97a1b2)',
-    border: 'light-dark(#e8ebef, #333b48)',
-    soft: 'light-dark(#f7f8fa, #252c37)',
-    ultimate: 'light-dark(#8d6728, #dfc083)',
-};
-
 const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
     const { t } = useTranslation();
     const { opened, onClose } = props;
@@ -35,6 +26,16 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
     const dispatch = useRootDispatch();
     const store = useRootStore();
     const isAppStore = rmgRuntime.getInstance() === 'AppStore';
+    const isDark = useComputedColorScheme('light') === 'dark';
+    const ld = (light: string, dark: string) => (isDark ? dark : light);
+    const guideColors = {
+        surface: ld('#ffffff', '#1c212b'),
+        text: ld('#263044', '#e3e8ef'),
+        muted: ld('#778091', '#97a1b2'),
+        border: ld('#e8ebef', '#333b48'),
+        soft: ld('#f7f8fa', '#252c37'),
+        ultimate: ld('#8d6728', '#dfc083'),
+    };
 
     const [CDKey, setCDKey] = React.useState('');
     const [isRedeeming, setIsRedeeming] = React.useState(false);
@@ -60,7 +61,7 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
     }, [opened, isAppStore, isLoggedIn, store]);
 
     const showAppleError = (error: unknown, fallback: string) => {
-        const message = t(error instanceof Error ? error.message : fallback);
+        const message = t(error instanceof Error && error.message ? error.message : fallback);
         dispatch(
             addNotification({
                 title: t('App Store subscription'),
@@ -86,6 +87,15 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                         duration: 9000,
                     })
                 );
+            } else if (status === 'withheld') {
+                dispatch(
+                    addNotification({
+                        title: t('App Store subscription'),
+                        message: t('Your App Store purchase could not be applied to this account.'),
+                        type: 'info',
+                        duration: 9000,
+                    })
+                );
             }
             if (status === 'purchased') onClose();
         } catch (error) {
@@ -104,7 +114,7 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
             const status = await restoreAppleSubscriptions(store);
             if (status === 'restored') {
                 onClose();
-            } else {
+            } else if (status === 'empty') {
                 dispatch(
                     addNotification({
                         title: t('App Store subscription'),
@@ -123,6 +133,7 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
     };
     const [selectedPlan, setSelectedPlan] = React.useState(1);
     const isMobile = useMediaQuery('(max-width: 900px)', false, { getInitialValueInEffect: false });
+    const isShortViewport = useMediaQuery('(max-height: 540px)', false, { getInitialValueInEffect: false });
     const { hovered: supportHovered, ref: supportRef } = useHover<HTMLAnchorElement>();
     const { hovered: communityHovered, ref: communityRef } = useHover<HTMLAnchorElement>();
     const { focused: codeFocused, ref: codeRef } = useFocusWithin<HTMLInputElement>();
@@ -139,16 +150,16 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
             name: t('SubscriptionGuide.free'),
             description: t('SubscriptionGuide.freeDescription'),
             tone: 'free',
-            color: 'light-dark(#697487, #b5bdca)',
-            background: 'light-dark(#f5f7f9, #282f3a)',
+            color: ld('#697487', '#b5bdca'),
+            background: ld('#f5f7f9', '#282f3a'),
             icon: <LuRoute size="100%" />,
         },
         {
             name: t('RMP_CLOUD_SHORT_NAME'),
             description: t('SubscriptionGuide.cloudDescription'),
             tone: 'cloud',
-            color: 'light-dark(#287451, #91cfa9)',
-            background: 'linear-gradient(145deg, light-dark(#f0faf5, #243b32), light-dark(#d9f0e2, #2b493a))',
+            color: ld('#287451', '#91cfa9'),
+            background: `linear-gradient(145deg, ${ld('#f0faf5', '#243b32')}, ${ld('#d9f0e2', '#2b493a')})`,
             icon: (
                 <img
                     src={`${import.meta.env.BASE_URL}images/subscriptions/shuppatsu_shinko.svg`}
@@ -163,8 +174,8 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
             name: t('RMP_EXPORT_SHORT_NAME'),
             description: t('SubscriptionGuide.exportDescription'),
             tone: 'export',
-            color: 'light-dark(#ac455b, #e9a1b1)',
-            background: 'linear-gradient(145deg, light-dark(#fff2f4, #422c35), light-dark(#f9dfe4, #54313c))',
+            color: ld('#ac455b', '#e9a1b1'),
+            background: `linear-gradient(145deg, ${ld('#fff2f4', '#422c35')}, ${ld('#f9dfe4', '#54313c')})`,
             icon: (
                 <img
                     src={`${import.meta.env.BASE_URL}images/subscriptions/ichido_teishi.svg`}
@@ -180,7 +191,7 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
             description: t('SubscriptionGuide.ultimateDescription'),
             tone: 'ultimate',
             color: guideColors.ultimate,
-            background: 'linear-gradient(145deg, light-dark(#fff9ec, #3d3526), light-dark(#f8e8c5, #4d402b))',
+            background: `linear-gradient(145deg, ${ld('#fff9ec', '#3d3526')}, ${ld('#f8e8c5', '#4d402b')})`,
             icon: <LuSparkles size="100%" />,
         },
     ];
@@ -254,7 +265,7 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
         },
         {
             label: t('SubscriptionGuide.largeExports'),
-            note: t('SubscriptionGuide.desktopOnly'),
+            note: isAppStore ? undefined : t('SubscriptionGuide.desktopOnly'),
             values: [false, false, true, true],
         },
         {
@@ -316,10 +327,10 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
     };
     const applePrimaryButtonVars = () => ({
         root: {
-            '--button-bg': 'light-dark(#344c68, #86a9d1)',
-            '--button-hover': 'light-dark(#263c56, #86a9d1)',
-            '--button-color': 'light-dark(#ffffff, #15263b)',
-            '--button-hover-color': 'light-dark(#ffffff, #15263b)',
+            '--button-bg': ld('#344c68', '#86a9d1'),
+            '--button-hover': ld('#263c56', '#86a9d1'),
+            '--button-color': ld('#ffffff', '#15263b'),
+            '--button-hover-color': ld('#ffffff', '#15263b'),
         },
     });
 
@@ -339,13 +350,20 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                     overflow: 'auto',
                 },
                 header: {
-                    padding: isMobile ? 'max(16px, env(safe-area-inset-top)) 16px 16px' : '24px 28px 20px',
+                    padding: isMobile
+                        ? 'max(16px, var(--rmt-safe-area-top, env(safe-area-inset-top, 0px))) 16px 16px'
+                        : '24px 28px 20px',
                     background: guideColors.surface,
                     flexDirection: 'column',
                     alignItems: 'stretch',
+                    ...(isMobile && isShortViewport && { position: 'static' }),
                 },
                 title: { flex: 1 },
-                body: { padding: isMobile ? '0 16px max(24px, env(safe-area-inset-bottom))' : '0 28px 24px' },
+                body: {
+                    padding: isMobile
+                        ? '0 16px max(24px, var(--rmt-safe-area-bottom, env(safe-area-inset-bottom, 0px)))'
+                        : '0 28px 24px',
+                },
                 close: {
                     marginTop: 1,
                     color: guideColors.muted,
@@ -472,8 +490,7 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                                         key={plan.tone}
                                         data-selected={index === selectedPlan}
                                         style={{
-                                            background:
-                                                plan.tone === 'ultimate' ? 'light-dark(#fdfaf3, #2c2b28)' : undefined,
+                                            background: plan.tone === 'ultimate' ? ld('#fdfaf3', '#2c2b28') : undefined,
                                             display: isMobile && index !== selectedPlan ? 'none' : undefined,
                                         }}
                                     />
@@ -821,8 +838,8 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                                             width: 36,
                                             height: 36,
                                             borderRadius: 11,
-                                            background: 'light-dark(#f2ecfc, #352d48)',
-                                            color: 'light-dark(#8660bc, #b59add)',
+                                            background: ld('#f2ecfc', '#352d48'),
+                                            color: ld('#8660bc', '#b59add'),
                                         }}
                                     >
                                         <img
@@ -894,8 +911,8 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                                             width: 36,
                                             height: 36,
                                             borderRadius: 11,
-                                            background: 'light-dark(#eaf3fc, #26394d)',
-                                            color: 'light-dark(#4a7eaf, #98bde2)',
+                                            background: ld('#eaf3fc', '#26394d'),
+                                            color: ld('#4a7eaf', '#98bde2'),
                                         }}
                                     >
                                         <MdGroups size={21} aria-hidden />
@@ -1025,14 +1042,7 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                                             paddingInline: 24,
                                             minHeight: isMobile ? 44 : undefined,
                                         }}
-                                        vars={() => ({
-                                            root: {
-                                                '--button-bg': 'light-dark(#344c68, #86a9d1)',
-                                                '--button-hover': 'light-dark(#263c56, #86a9d1)',
-                                                '--button-color': 'light-dark(#ffffff, #15263b)',
-                                                '--button-hover-color': 'light-dark(#ffffff, #15263b)',
-                                            },
-                                        })}
+                                        vars={applePrimaryButtonVars}
                                     >
                                         {t('Redeem')}
                                     </Button>

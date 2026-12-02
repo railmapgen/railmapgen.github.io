@@ -35,12 +35,12 @@ export const xmlEscape = value =>
 export function configuration(value) {
     if (value?.toLowerCase() === 'debug') return 'Debug';
     if (value?.toLowerCase() === 'release') return 'Release';
-    throw new Error(`Unsupported Xcode configuration: ${value}. Choose Debug or Release.`);
+    throw new Error('Unsupported Xcode configuration. Choose Debug or Release.');
 }
 export function appleChannel(value = 'stable') {
     const channel = typeof value === 'string' ? value.trim().toLowerCase() : undefined;
     if (channel === 'stable' || channel === 'testflight') return channel;
-    throw new Error(`Unsupported Apple channel: ${value}. Choose stable or TestFlight.`);
+    throw new Error('Unsupported Apple channel. Choose stable or TestFlight.');
 }
 export function appleBuildNumber(value = '1') {
     if (typeof value !== 'string' || value.trim() !== value || !/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){0,2}$/.test(value))
@@ -164,7 +164,7 @@ export async function withResourceLock(root, callback, { timeoutMs = defaultTime
             try {
                 await writeFile(path.join(directory, 'owner.json'), JSON.stringify(owner) + '\n', { flag: 'wx' });
             } catch (error) {
-                await rm(directory, { recursive: true, force: true });
+                if (await sameDirectory(directory, identity)) await rm(directory, { recursive: true, force: true });
                 throw error;
             }
             break;

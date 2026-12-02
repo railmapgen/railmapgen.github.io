@@ -13,6 +13,8 @@ use std::{
 };
 
 pub const MAX_CHUNK_SIZE: usize = 1024 * 1024;
+pub const MAX_ACTIVE_UPLOADS: usize = 16;
+pub const MAX_EXPORT_BYTES: u64 = 512 * 1024 * 1024;
 const DIRECTORY_PREFIX: &str = "rmt-export-";
 static NEXT_ID: AtomicU64 = AtomicU64::new(0);
 
@@ -52,9 +54,16 @@ fn session_owner(name: &str) -> Option<u32> {
     Some(process)
 }
 
-#[cfg(unix)]
+#[cfg(target_os = "ios")]
 fn process_is_alive(process: u32) -> bool {
-    extern "C" {
+    // iOS runs a single instance of an app; any other PID belongs to a terminated
+    // prior launch (or an unrelated system process that reused the PID).
+    process == std::process::id()
+}
+
+#[cfg(all(unix, not(target_os = "ios")))]
+fn process_is_alive(process: u32) -> bool {
+    unsafe extern "C" {
         fn kill(process: i32, signal: i32) -> i32;
     }
     // Signal zero only probes existence; it never sends a signal. EPERM means
@@ -106,6 +115,7 @@ impl Drop for ExportFile {
 // Field order closes the file before removing its directory on abort or error.
 struct Upload {
     file: File,
+    bytes_written: u64,
     item: ExportFile,
 }
 
@@ -124,7 +134,9 @@ impl ExportFiles {
         for entry in fs::read_dir(&root)
             .map_err(|error| format!("Cannot inspect export directory: {error}"))?
         {
-            let entry = entry.map_err(|error| format!("Cannot inspect export session: {error}"))?;
+            let Ok(entry) = entry else {
+                continue;
+            };
             if !entry
                 .file_name()
                 .to_string_lossy()
@@ -132,9 +144,14 @@ impl ExportFiles {
             {
                 continue;
             }
-            let kind = entry
-                .file_type()
-                .map_err(|error| format!("Cannot inspect export session: {error}"))?;
+            let kind = match entry.file_type() {
+                Ok(kind) => kind,
+                Err(error) if error.kind() == std::io::ErrorKind::NotFound => continue,
+                Err(error) => {
+                    eprintln!("Skipping export session during startup cleanup: {error}");
+                    continue;
+                }
+            };
             if kind.is_dir()
                 && session_owner(&entry.file_name().to_string_lossy())
                     .map(process_is_alive)
@@ -150,7 +167,11 @@ impl ExportFiles {
             } else {
                 continue;
             };
-            result.map_err(|error| format!("Cannot remove interrupted export: {error}"))?;
+            if let Err(error) = result {
+                if error.kind() != std::io::ErrorKind::NotFound {
+                    eprintln!("Could not remove interrupted export session: {error}");
+                }
+            }
         }
         Ok(Self {
             root,
@@ -159,6 +180,9 @@ impl ExportFiles {
     }
 
     pub fn begin(&mut self, filename: &str, mime_type: &str) -> Result<String, String> {
+        if self.uploads.len() >= MAX_ACTIVE_UPLOADS {
+            return Err("Too many concurrent export sessions".into());
+        }
         validate_filename(filename)?;
         let (id, directory) = loop {
             let id = unique_id();
@@ -181,7 +205,14 @@ impl ExportFiles {
             .create_new(true)
             .open(&item.path)
             .map_err(|error| format!("Cannot create export file: {error}"))?;
-        self.uploads.insert(id.clone(), Upload { file, item });
+        self.uploads.insert(
+            id.clone(),
+            Upload {
+                file,
+                bytes_written: 0,
+                item,
+            },
+        );
         Ok(id)
     }
 
@@ -190,14 +221,22 @@ impl ExportFiles {
             .uploads
             .get_mut(id)
             .ok_or_else(|| "Unknown or completed export session".to_string())?;
+        let next_total = upload.bytes_written.checked_add(bytes.len() as u64);
         let result = if bytes.len() > MAX_CHUNK_SIZE {
             Err(format!(
                 "Export chunks must not exceed {MAX_CHUNK_SIZE} bytes"
+            ))
+        } else if next_total.is_none_or(|total| total > MAX_EXPORT_BYTES) {
+            Err(format!(
+                "Export file size must not exceed {MAX_EXPORT_BYTES} bytes"
             ))
         } else {
             upload
                 .file
                 .write_all(bytes)
+                .map(|()| {
+                    upload.bytes_written = next_total.unwrap();
+                })
                 .map_err(|error| format!("Cannot write export file: {error}"))
         };
         if result.is_err() {
@@ -208,7 +247,7 @@ impl ExportFiles {
     }
 
     pub fn finish(&mut self, id: &str) -> Result<ExportFile, String> {
-        let Upload { mut file, item } = self
+        let Upload { mut file, item, .. } = self
             .uploads
             .remove(id)
             .ok_or_else(|| "Unknown or completed export session".to_string())?;

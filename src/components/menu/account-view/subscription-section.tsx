@@ -27,7 +27,7 @@ const SubscriptionSection = () => {
                     {t('All subscriptions')}
                 </Title>
                 <Button variant="subtle" size="xs" ml="auto" onClick={() => dispatch(setIsRedeemModalOpen(true))}>
-                    {t(isAppStore ? 'Get subscription' : 'Redeem')}
+                    {t('Get subscription')}
                 </Button>
             </RMSectionHeader>
 
