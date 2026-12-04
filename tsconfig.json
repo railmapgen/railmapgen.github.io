@@ -24,6 +24,8 @@
     "include": [
         "src",
         "contributors",
+        "privacy",
+        "download",
         "runtime-demo"
     ],
     "references": [
