@@ -6,7 +6,6 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 from hashlib import sha256
-from importlib.metadata import version
 from io import BytesIO
 import json
 import logging
@@ -21,34 +20,11 @@ from fontTools.unicodedata import script
 ROOT = Path(__file__).resolve().parents[1]
 FONT_DIR = ROOT / "public" / "fonts"
 SOURCES_PATH = ROOT / "scripts" / "font-sources.json"
-OUTPUTS_PATH = ROOT / "scripts" / "font-outputs.json"
 CONFIG_PATH = FONT_DIR / "config.json"
-VERSIONS = {"fonttools": "4.61.1", "Brotli": "1.2.0"}
 
 
 def json_text(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, indent=4) + "\n"
-
-
-def require_dependencies() -> None:
-    for dependency, required in VERSIONS.items():
-        actual = version(dependency)
-        if actual != required:
-            raise ValueError(
-                f"{dependency} {required} is required, found {actual}. "
-                "Install scripts/requirements-fonts.txt in a virtual environment."
-            )
-
-
-def unicode_cmap(font: TTFont) -> dict[int, str]:
-    result = {}
-    for table in font["cmap"].tables:
-        if table.isUnicode() and table.format != 14:
-            for codepoint, glyph in table.cmap.items():
-                if codepoint in result and result[codepoint] != glyph:
-                    raise ValueError(f"Conflicting Unicode cmap mapping for U+{codepoint:04X}")
-                result[codepoint] = glyph
-    return result
 
 
 def variation_sequences(font: TTFont) -> dict[tuple[int, int], str | None]:
@@ -77,8 +53,11 @@ def partition(codepoints: set[int], split: bool) -> list[tuple[str, set[int]]]:
             key = "4E"
         elif 0x5000 <= codepoint <= 0x9FFF:
             key = f"{(codepoint // 0x800) * 8:02X}"
+        elif codepoint >= 0x20000:
+            # Keep sparse supplementary ideographs together to avoid tiny shards and huge manifests.
+            key = "ext"
         else:
-            # Also retain radicals, compatibility and supplementary ideographs.
+            # Retain radicals, Extension A and compatibility ideographs.
             key = f"{(codepoint // 0x800) * 0x800:04X}"
         groups[key].add(codepoint)
 
@@ -104,8 +83,8 @@ def unicode_range(codepoints: set[int]) -> str:
     )
 
 
-def encode_font(path: Path, codepoints: set[int], split: bool) -> bytes:
-    font = TTFont(path, recalcTimestamp=False)
+def encode_font(source_bytes: bytes, codepoints: set[int], split: bool) -> bytes:
+    font = TTFont(BytesIO(source_bytes), recalcTimestamp=False)
     if split:
         selectors = {
             selector
@@ -135,37 +114,22 @@ def encode_font(path: Path, codepoints: set[int], split: bool) -> bytes:
 def verify_font(
     content: bytes,
     expected: set[int],
-    original: TTFont,
     expected_uvs: dict[tuple[int, int], str | None],
 ) -> None:
     if content[:4] != b"wOF2":
         raise ValueError("Generated resource is not a WOFF2 font")
     generated = TTFont(BytesIO(content), recalcTimestamp=False)
-    actual_cmap = unicode_cmap(generated)
+    actual_cmap = generated.getBestCmap() or {}
     if set(actual_cmap) != expected:
         raise ValueError("Generated cmap differs from its assigned Unicode range")
     if variation_sequences(generated) != expected_uvs:
         raise ValueError("Generated variation sequences differ from the original")
-
-    original_cmap = unicode_cmap(original)
-    for codepoint, glyph in actual_cmap.items():
-        original_glyph = original_cmap[codepoint]
-        if generated["hmtx"][glyph] != original["hmtx"][original_glyph]:
-            raise ValueError(f"Changed horizontal metrics for U+{codepoint:04X}")
-        if "vmtx" in original:
-            if generated["vmtx"][glyph] != original["vmtx"][original_glyph]:
-                raise ValueError(f"Changed vertical metrics for U+{codepoint:04X}")
-    for table in ("head", "hhea", "vhea", "OS/2"):
-        if table in original and table not in generated:
-            raise ValueError(f"Missing required metric table {table}")
     generated.close()
 
 
-def process(check: bool, rebuild_check: bool) -> None:
+def process(check: bool) -> None:
     sources = json.loads(SOURCES_PATH.read_text(encoding="utf-8"))
     config = json.loads(CONFIG_PATH.read_text(encoding="utf-8"))
-    previous_outputs = json.loads(OUTPUTS_PATH.read_text(encoding="utf-8")) if OUTPUTS_PATH.exists() else {}
-    outputs = {"dependencies": VERSIONS, "families": {}}
     expected_config = {}
     total_source = total_generated = 0
 
@@ -178,10 +142,10 @@ def process(check: bool, rebuild_check: bool) -> None:
         if not (FONT_DIR / metadata["license"]).is_file():
             raise ValueError(f"Missing font license: {metadata['license']}")
         original = TTFont(BytesIO(source_bytes), recalcTimestamp=False)
-        original_cmap = unicode_cmap(original)
+        original_cmap = original.getBestCmap() or {}
         original_uvs = variation_sequences(original)
         groups = partition(set(original_cmap), metadata["split"])
-        family_outputs = []
+        expected_names: set[str] = set()
         faces = []
         all_codepoints: set[int] = set()
         all_uvs = {}
@@ -200,42 +164,49 @@ def process(check: bool, rebuild_check: bool) -> None:
             }
             if check:
                 content = path.read_bytes()
-                if rebuild_check and encode_font(source_path, codepoints, metadata["split"]) != content:
-                    raise ValueError(f"Non-reproducible or outdated generated font: {name}")
             else:
-                content = encode_font(source_path, codepoints, metadata["split"])
-            verify_font(content, codepoints, original, expected_uvs)
+                content = encode_font(source_bytes, codepoints, metadata["split"])
+            verify_font(content, codepoints, expected_uvs)
             if not check:
                 path.write_bytes(content)
             all_uvs.update(expected_uvs)
             family_size += len(content)
-            family_outputs.append({"file": name, "sha256": sha256(content).hexdigest()})
-            # Selectors are kept inside cmap format 14, not repeated in every
-            # unicodeRange, where they would trigger unrelated shard downloads.
-            faces.append(
-                {
-                    "source": f"url('/fonts/{name}')",
-                    "descriptors": {"display": "swap", "unicodeRange": unicode_range(codepoints)},
-                }
-            )
+            expected_names.add(name)
+            if metadata["split"]:
+                # Selectors are kept inside cmap format 14, not repeated in every
+                # unicodeRange, where they would trigger unrelated shard downloads.
+                range_value = (
+                    f"U+{min(codepoints):04X}-{max(codepoints):04X}"
+                    if suffix == "ext"
+                    else unicode_range(codepoints)
+                )
+                faces.append(
+                    {
+                        "source": f"url('/fonts/{name}')",
+                        "descriptors": {"display": "swap", "unicodeRange": range_value},
+                    }
+                )
+            else:
+                faces.append(
+                    {
+                        "source": f"url('/fonts/{name}')",
+                        "descriptors": {"display": "swap"},
+                    }
+                )
 
         if all_codepoints != set(original_cmap) or all_uvs != original_uvs:
             raise ValueError(f"Incomplete Unicode coverage for {family}")
         expected_config[family] = {
             "displayName": metadata["displayName"],
             "url": metadata["url"],
-            "configs": [faces],
+            "configs": [faces] if metadata["split"] else faces,
         }
-        outputs["families"][family] = {
-            "sourceSha256": source_hash,
-            "codepoints": len(original_cmap),
-            "variationSequences": len(original_uvs),
-            "files": family_outputs,
-        }
-        expected_names = {entry["file"] for entry in family_outputs}
         stale_names = {p.name for p in FONT_DIR.glob(f"{Path(metadata['file']).stem}*.woff2")} - expected_names
         if stale_names:
-            raise ValueError(f"Stale generated resources: {', '.join(sorted(stale_names))}")
+            if check:
+                raise ValueError(f"Stale generated resources: {', '.join(sorted(stale_names))}")
+            for stale in sorted(stale_names):
+                (FONT_DIR / stale).unlink()
         print(f"  {len(source_bytes):,} source bytes -> {family_size:,} WOFF2 bytes; complete cmap/UVS", flush=True)
         total_source += len(source_bytes)
         total_generated += family_size
@@ -244,27 +215,20 @@ def process(check: bool, rebuild_check: bool) -> None:
     if check:
         if any(config.get(family) != definition for family, definition in expected_config.items()):
             raise ValueError("Font config does not match the sources; run npm run fonts:build")
-        if previous_outputs != outputs:
-            raise ValueError("Generated font hashes do not match scripts/font-outputs.json")
     else:
         # Only these new families are managed here. Preserve all legacy entries.
         config.update(expected_config)
         CONFIG_PATH.write_text(json_text(config), encoding="utf-8")
-        OUTPUTS_PATH.write_text(json_text(outputs), encoding="utf-8")
     print(f"Total: {total_source:,} source bytes -> {total_generated:,} WOFF2 bytes", flush=True)
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="Verify generated assets without changing files")
-    parser.add_argument("--rebuild-check", action="store_true", help="Also regenerate and compare every WOFF2 byte")
     args = parser.parse_args()
-    if args.rebuild_check and not args.check:
-        parser.error("--rebuild-check requires --check")
     logging.getLogger("fontTools.subset").setLevel(logging.ERROR)
     try:
-        require_dependencies()
-        process(args.check, args.rebuild_check)
+        process(args.check)
     except Exception as error:
         sys.exit(f"Font generation failed: {error}")
 

@@ -30,8 +30,7 @@ class FontPartitionTests(unittest.TestCase):
         groups = dict(fonts.partition(core | han | hangul, True))
         self.assertEqual(groups["core"], core)
         self.assertEqual(groups["hangul"], hangul)
-        self.assertEqual(groups["20000"], {0x20000, 0x207FF})
-        self.assertEqual(groups["20800"], {0x20800})
+        self.assertEqual(groups["ext"], han)
         self.assertEqual(set().union(*groups.values()), core | han | hangul)
         self.assertEqual(sum(map(len, groups.values())), len(core | han | hangul))
 

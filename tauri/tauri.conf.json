@@ -30,7 +30,8 @@
       "signingIdentity": "-"
     },
     "resources": {
-      "ui/fonts/*": "fonts/",
+      "ui/fonts/*.ttf": "fonts/",
+      "ui/fonts/*.otf": "fonts/",
       "ui/rmp/fonts/*": "fonts/"
     },
     "shortDescription": "",
