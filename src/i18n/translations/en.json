@@ -39,5 +39,14 @@
     "Donators": "Donors",
     "RMT Blog": "Blog",
     "Unable to load donators": "Unable to load donors",
-    "Unable to login": "Unable to log in"
+    "Unable to login": "Unable to log in",
+    "Contribution Wiki": "Contribution wiki",
+    "Export Local Storage": "Export local storage",
+    "Join our Community": "Join our community",
+    "Raise an Issue on GitHub": "Raise an issue on GitHub",
+    "Log in / Sign up": "Log in / sign up",
+    "Download Local save": "Download local save",
+    "Download Cloud save": "Download cloud save",
+    "Delete Share": "Delete share",
+    "Create Share Link": "Create share link"
 }
