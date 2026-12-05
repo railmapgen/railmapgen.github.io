@@ -1,48 +1,53 @@
-# Shared web fonts
+# Shared Web Fonts (Generated — Do Not Edit Manually)
 
-`config.json` is consumed by `@railmapgen/rmg-runtime` at `/fonts/config.json`.
-The existing MTR families and resources remain unchanged. `Taipei Sans TC Beta`
-was moved here from RMP, while `Noto Sans CJK SC` and `Arimo` come from their
-upstream releases; source hashes, upstream links and license filenames are
-recorded in `scripts/font-sources.json`.
+> **Warning**: All font files in `public/fonts/` are **generated web assets (`*.woff2`)** and the runtime manifest (`config.json`). **Do not place raw `.ttf`/`.otf` fonts here or edit `config.json` by hand.**
+>
+> `npm run build` and CI automatically run `scripts/check-public-fonts.mjs` and will fail if any raw or unreferenced font file is placed in `public/fonts/`.
 
-The original OTF/TTF files remain here as reproducible inputs and as fonts for
-the desktop renderer. Native `fontdb` reads those files, not WOFF2. Web clients
-register the WOFF2 faces in the config and download only matching Unicode
-ranges. Registering a family must not call `load()` on every face.
+## Directory Layout
 
-## Regenerating
+- **`tauri/fonts/`** — Original source fonts (`.ttf`/`.otf`), bundled directly into the desktop app's `resources/fonts/` for `fontdb`/`resvg` and used as the build input for web fonts.
+- **`public/fonts/`** — Generated web `.woff2` files, `config.json` (consumed by `@railmapgen/rmg-runtime` at `/fonts/config.json`), and `*-LICENSE.txt` files.
 
-Use Python 3.10 or newer with `scripts/requirements-fonts.txt` installed (for
-example in a temporary virtual environment):
+## Adding or Updating a Font
 
-```sh
-python3 -m pip install -r scripts/requirements-fonts.txt
-npm run fonts:build
-npm run fonts:check
-```
+1. Put the original `.ttf` / `.otf` file in `tauri/fonts/`.
+2. (Optional) Place the font's license file as `public/fonts/<Name>-LICENSE.txt`.
+3. Add or update an entry in `scripts/font-sources.json`:
 
-Generation is separate from the normal website build; committed assets are
-copied from `public/fonts` to `dist/fonts` by Vite. `fonts:check` validates the
-source hashes, WOFF2 signatures, exact Unicode coverage, variation sequences and
-manifest consistency.
+   ```json
+   {
+       "Font Family Name": {
+           "file": "MyFont-Regular.ttf",
+           "displayName": "Display Name shown in Web Fonts dialog",
+           "url": "https://upstream-font-homepage.example/",
+           "split": false,
+           "local": "OptionalLocalFontName"
+       }
+   }
+   ```
 
-## Partitioning
+   **Field reference:**
+   - **Key (`"Font Family Name"`)**: CSS `font-family` name matching `config.json` and the font's OpenType family name (`nameID=1`).
+   - **`file`** (required): Filename inside `tauri/fonts/`.
+   - **`displayName`** (required): Human-readable name displayed in the Web Fonts dialog.
+   - **`url`** (required): Official homepage or download URL linked from the Web Fonts dialog.
+   - **`split`** (required): `true` for large CJK fonts (splits into ~20 `unicode-range` `.woff2` shards); `false` for smaller Western fonts (outputs a single `.woff2`).
+   - **`local`** (optional): Local font name to try via `local(...)` before falling back to the remote `.woff2` (used by `Vegur-Bold` and `Vegur-Regular`).
 
-Arimo is a complete single WOFF2 face without `unicodeRange`. Noto and Taipei
-use the same basic-Han boundaries as the existing MTR fonts: U+4E00–4FFF, then
-2,048-codepoint windows through U+9FFF. BMP radicals, Extension A and
-compatibility ideographs use aligned 2,048-codepoint windows; sparse
-supplementary-plane Han characters (U+20000+) are grouped into a single `ext`
-shard with a compact min–max `unicodeRange`. The remaining characters form a
-`core` face, with Hangul in a separate face. Keeping letters, combining marks
-and kana together preserves their shaping behavior.
+4. Regenerate and verify the web fonts (requires Python 3.10+ with `scripts/requirements-fonts.txt` installed, e.g. in a temporary virtual environment):
 
-Variation selectors are retained in the relevant font's format-14 cmap but are
-not repeated across manifest ranges. OpenType shaping features, glyph closure,
-hinting, names and license metadata are retained. No source glyph is discarded
-simply because it lies outside the basic Han block.
+   ```sh
+   python3 -m pip install -r scripts/requirements-fonts.txt
+   npm run fonts:build
+   npm run fonts:check
+   ```
 
-The old MTR splitting shell script is kept for historical compatibility. Its
-`.woff2` outputs contain WOFF1; the newly generated resources are actual WOFF2.
-The new generator intentionally does not regenerate those old files.
+Generation is separate from the normal website build; committed `.woff2` assets are copied from `public/fonts` to `dist/fonts` by Vite. `npm run fonts:check` validates `public/fonts/` cleanliness, WOFF2 signatures, exact Unicode coverage, variation sequences, and manifest consistency.
+
+## Partitioning & Legacy Fonts
+
+- Western fonts (`split: false`, e.g. `Arimo`, `Vegur-Bold`, `Vegur-Regular`) are emitted as a single WOFF2 face without `unicodeRange`.
+- CJK fonts (`split: true`, e.g. `Noto Sans CJK SC`, `Taipei Sans TC Beta`) use the same basic-Han boundaries as the legacy MTR fonts: `U+4E00–4FFF`, then 2,048-codepoint windows through `U+9FFF`. BMP radicals, Extension A, and compatibility ideographs use aligned 2,048-codepoint windows; sparse supplementary-plane Han characters (`U+20000+`) are grouped into a single `ext` shard with a compact min–max `unicodeRange`. Non-Han characters form `core`, with Hangul in `hangul`.
+- Variation selectors are retained in the relevant shard's format-14 cmap without repeating them across manifest `unicodeRange` entries. OpenType shaping features, glyph closure, hinting, names, and license metadata are preserved.
+- Legacy `GenYoMinTW-SB` `.woff2` shards and its `config.json` entry are kept untouched for backwards compatibility, while its original `GenYoMin-TW-SB.ttf` now lives in `tauri/fonts/`.

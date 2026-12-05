@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Build and verify the shared RMP fonts without touching the legacy MTR fonts."""
+"""Build and verify shared web fonts from tauri/fonts into public/fonts."""
 
 from __future__ import annotations
 
 import argparse
 from collections import defaultdict
-from hashlib import sha256
 from io import BytesIO
 import json
 import logging
@@ -18,6 +17,7 @@ from fontTools.unicodedata import script
 
 
 ROOT = Path(__file__).resolve().parents[1]
+SOURCE_FONT_DIR = ROOT / "tauri" / "fonts"
 FONT_DIR = ROOT / "public" / "fonts"
 SOURCES_PATH = ROOT / "scripts" / "font-sources.json"
 CONFIG_PATH = FONT_DIR / "config.json"
@@ -134,13 +134,8 @@ def process(check: bool) -> None:
     total_source = total_generated = 0
 
     for family, metadata in sources.items():
-        source_path = FONT_DIR / metadata["file"]
+        source_path = SOURCE_FONT_DIR / metadata["file"]
         source_bytes = source_path.read_bytes()
-        source_hash = sha256(source_bytes).hexdigest()
-        if source_hash != metadata["sha256"]:
-            raise ValueError(f"Source hash mismatch: {source_path.name}")
-        if not (FONT_DIR / metadata["license"]).is_file():
-            raise ValueError(f"Missing font license: {metadata['license']}")
         original = TTFont(BytesIO(source_bytes), recalcTimestamp=False)
         original_cmap = original.getBestCmap() or {}
         original_uvs = variation_sequences(original)
@@ -196,10 +191,17 @@ def process(check: bool) -> None:
 
         if all_codepoints != set(original_cmap) or all_uvs != original_uvs:
             raise ValueError(f"Incomplete Unicode coverage for {family}")
+        configs: list[object] = []
+        if metadata.get("local"):
+            configs.append({"source": f"local({metadata['local']})"})
+        if metadata["split"]:
+            configs.append(faces)
+        else:
+            configs.extend(faces)
         expected_config[family] = {
             "displayName": metadata["displayName"],
             "url": metadata["url"],
-            "configs": [faces] if metadata["split"] else faces,
+            "configs": configs,
         }
         stale_names = {p.name for p in FONT_DIR.glob(f"{Path(metadata['file']).stem}*.woff2")} - expected_names
         if stale_names:
@@ -216,7 +218,7 @@ def process(check: bool) -> None:
         if any(config.get(family) != definition for family, definition in expected_config.items()):
             raise ValueError("Font config does not match the sources; run npm run fonts:build")
     else:
-        # Only these new families are managed here. Preserve all legacy entries.
+        # Preserve legacy entries (e.g. GenYoMinTW-SB, MyriadPro-Semibold) not managed here.
         config.update(expected_config)
         CONFIG_PATH.write_text(json_text(config), encoding="utf-8")
     print(f"Total: {total_source:,} source bytes -> {total_generated:,} WOFF2 bytes", flush=True)

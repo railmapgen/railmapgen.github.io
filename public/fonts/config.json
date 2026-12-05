@@ -93,7 +93,10 @@
                 "source": "local(Vegur-Bold)"
             },
             {
-                "source": "url('/fonts/Vegur-Bold.ttf')"
+                "source": "url('/fonts/Vegur-Bold.woff2')",
+                "descriptors": {
+                    "display": "swap"
+                }
             }
         ]
     },
@@ -105,7 +108,10 @@
                 "source": "local(Vegur-Regular)"
             },
             {
-                "source": "url('/fonts/Vegur-Regular.ttf')"
+                "source": "url('/fonts/Vegur-Regular.woff2')",
+                "descriptors": {
+                    "display": "swap"
+                }
             }
         ]
     },
