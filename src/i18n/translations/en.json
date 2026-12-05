@@ -68,25 +68,28 @@
 
     "CookiesModal": {
         "header": "Cookies on this website",
-        "text1": "At Rail Map Toolkit we use cookies to help ensure that our website and services are able to function properly. These cookies are necessary and so are set automatically.",
+        "text1": "At RMG we use cookies to help ensure that our website and services are able to function properly. These cookies are necessary and so are set automatically.",
         "text2": "We would also like to use some cookies to:",
         "item1": "improve our website based on how you use it",
         "text3": "These cookies are optional. If you'd like to accept all optional cookies, select 'Accept all cookies'. If you'd like to reject them, select 'Reject'.",
         "accept": "Accept all cookies",
         "reject": "Reject"
     },
+
     "FontsSection": {
         "text1": "The fonts below used in your projects were loaded from our server instead of your device.",
         "text2": "This may cause unnecessary network traffic and slowness especially if your connection is unstable.",
         "text3": "You can download and install these open source and free fonts to get a better experience.",
         "safari": "This is not applicable to Safari users. ☹️"
     },
+
     "LocalStorageModal": {
         "text1": "You're going to delete ",
         "text2": " from local storage. This item is created and used by ",
         "text3": ". Deleting it may cause unrecoverable data loss or unexpected behaviour to the applications.",
         "text4": "Please close this modal unless you're certain to do so or are supervised by our developers."
     },
+
     "WelcomePage": {
         "subtitle": "Choose from the tools below and create your own rail map.",
         "rmg": "Create single-line route diagrams and passenger information graphics like those above platform screen doors. Good for clearly showing a line's stations, transfers, directions, first and last trains, and more.",
@@ -94,25 +97,7 @@
         "rma": "Generate station announcement content for a route. Good for turning station, transfer, and direction information into announcement copy that feels closer to a real ride experience.",
         "rsg": "Create wayfinding signs and directional information for metro stations. Good for generating directions, station information boards, and display content with the Beijing Subway visual style."
     },
+
     "Expand": "Expand",
-    "Collapse": "Collapse",
-    "Community Reviews": "Community review",
-    "Failed to get the RMP save!": "Failed to get the Rail Map Painter save!",
-    "Help & support": "Help and support",
-    "CDKey": "Redemption code",
-    "Restart RMT in this window": "Restart Rail Map Toolkit in this window",
-    "System": "Follow system",
-    "Can not sync this save!": "Cannot sync this save!",
-    "Donators": "Donors",
-    "Unable to load donators": "Unable to load donors",
-    "Unable to login": "Unable to log in",
-    "Contribution Wiki": "Contribution wiki",
-    "Export Local Storage": "Export local storage",
-    "Join our Community": "Join our community",
-    "Raise an Issue on GitHub": "Raise an issue on GitHub",
-    "Log in / Sign up": "Log in / sign up",
-    "Download Local save": "Download local save",
-    "Download Cloud save": "Download cloud save",
-    "Delete Share": "Delete share",
-    "Create Share Link": "Create share link"
+    "Collapse": "Collapse"
 }

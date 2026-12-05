@@ -662,7 +662,7 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                                 fontWeight: 650,
                             }}
                         >
-                            {t('Community Reviews')}{' '}
+                            {t('Community review')}{' '}
                             <span style={{ color: guideColors.muted, fontSize: 10, fontWeight: 400 }}>
                                 {t('SubscriptionGuide.contribute')}
                             </span>
@@ -730,7 +730,7 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                     <TextInput
                         ref={codeRef}
                         data-autofocus={isMobile ? undefined : true}
-                        label={t('CDKey')}
+                        label={t('Redemption code')}
                         placeholder={t('Enter your CDKey here')}
                         value={CDKey}
                         onChange={({ currentTarget: { value } }) => setCDKey(value)}

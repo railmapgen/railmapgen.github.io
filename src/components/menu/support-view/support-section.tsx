@@ -15,7 +15,7 @@ export default function SupportSection() {
         <RMSection>
             <RMSectionHeader>
                 <Title order={2} size="h4">
-                    {t('Help & support')}
+                    {t('Help and support')}
                 </Title>
             </RMSectionHeader>
 
@@ -29,7 +29,7 @@ export default function SupportSection() {
                         rmgRuntime.event(Events.RAISE_ISSUE);
                     }}
                 >
-                    {t('Raise an Issue on GitHub')}
+                    {t('Raise an issue on GitHub')}
                 </Button>
                 <Button
                     variant="default"
@@ -40,7 +40,7 @@ export default function SupportSection() {
                         rmgRuntime.event(Events.JOIN_ZULIP);
                     }}
                 >
-                    {t('Join our Community')}
+                    {t('Join our community')}
                 </Button>
                 <Button
                     variant="default"
