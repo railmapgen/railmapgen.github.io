@@ -67,10 +67,10 @@
     },
 
     "CookiesModal": {
-        "header": "본 웹사이트의 쿠키",
-        "text1": "RMG에서는 본 웹사이트 및 서비스가 정상적으로 작동하도록 쿠키를 사용합니다. 이러한 쿠키는 필수적이므로 기본적으로 활성화되어 있습니다.",
+        "header": "본 앱의 쿠키",
+        "text1": "RMG에서는 본 앱 및 서비스가 정상적으로 작동하도록 쿠키를 사용합니다. 이러한 쿠키는 필수적이므로 기본적으로 활성화되어 있습니다.",
         "text2": "또한 다음과 같은 방식으로 쿠키를 사용합니다.",
-        "item1": "귀하의 사용 패턴을 분석하여 본 웹사이트를 개선합니다.",
+        "item1": "귀하의 사용 패턴을 분석하여 본 앱을 개선합니다.",
         "text3": "이러한 쿠키는 선택 사항입니다. 모든 선택적 쿠키를 허용하려면 '모든 쿠키 수락'을 선택하십시오. 쿠키를 비활성화하려면 '거부'를 선택하십시오.",
         "accept": "모든 쿠키 수락",
         "reject": "거부"
@@ -107,7 +107,7 @@
     "Collapse": "접기",
 
     "About": "정보",
-    "Allow cookies to help improve our website": "쿠키를 허용하여 웹사이트 개선에 도움을 주세요",
+    "Allow cookies to help improve our application": "쿠키를 허용하여 애플리케이션 개선에 도움을 주세요",
     "Appearance": "모양",
     "Back to production environment": "프로덕션 환경으로 돌아가기",
     "Close all tabs": "모든 탭 닫기",
@@ -261,5 +261,41 @@
     "Delete Share": "공유 삭제",
     "Create Share Link": "공유 링크 만들기",
     "Please be aware that sharing this link does not create a separate copy of your work. Instead, everyone who opens the link will always see the most up-to-date version. So, if you make changes after sharing the link, those changes will be visible to everyone who has the link.": "이 링크를 공유해도 작업의 별도 사본이 만들어지지 않습니다. 대신 링크를 여는 모든 사람은 항상 최신 버전을 보게 됩니다. 따라서 링크를 공유한 후 변경하면 해당 변경 사항이 링크를 가진 모든 사람에게 표시됩니다.",
-    "Link will be valid as long as you have an active subscription. Otherwise, the link will be invalid after 1 day.": "활성 구독이 있는 한 링크는 유효합니다. 그렇지 않으면 링크는 1일 후에 만료됩니다."
+    "Link will be valid as long as you have an active subscription. Otherwise, the link will be invalid after 1 day.": "활성 구독이 있는 한 링크는 유효합니다. 그렇지 않으면 링크는 1일 후에 만료됩니다.",
+
+    "Get subscription": "구독 얻기",
+    "Subscribe with App Store": "App Store에서 구독",
+    "{{price}}/year": "{{price}}/년",
+    "Restore Purchases": "구입 항목 복원",
+    "No purchases to restore.": "복원할 구입 항목이 없습니다.",
+    "Unable to restore App Store purchases.": "App Store 구입 항목을 복원할 수 없습니다.",
+    "App Store subscription": "App Store 구독",
+    "Your purchase is awaiting approval.": "구매 승인을 기다리는 중입니다.",
+    "Unable to open App Store subscriptions.": "App Store 구독을 열 수 없습니다.",
+    "App Store purchases are unavailable in this version.": "이 버전에서는 App Store 구매를 사용할 수 없습니다.",
+    "Your account changed. Please try again.": "계정이 변경되었습니다. 다시 시도해 주세요.",
+    "Unable to verify your App Store purchase. Please try again.": "App Store 구매를 확인할 수 없습니다. 다시 시도해 주세요.",
+    "App Store subscriptions are not available yet. Please try again later.": "현재 App Store 구독을 사용할 수 없습니다. 나중에 다시 시도해 주세요.",
+    "Your purchase is awaiting verification. Please try restoring purchases later.": "구매 확인을 기다리는 중입니다. 나중에 구매를 복원해 주세요.",
+
+    "Unable to determine the App Store purchase environment.": "App Store 구매 환경을 확인할 수 없습니다.",
+    "This TestFlight build cannot make production purchases.": "이 TestFlight 빌드에서는 실제 구매를 할 수 없습니다.",
+    "The App Store purchase environment does not match this build.": "App Store 구매 환경이 이 빌드와 일치하지 않습니다.",
+    "The App Store payment environment could not be verified.": "App Store 결제 환경을 검증할 수 없습니다.",
+    "This TestFlight build only supports Sandbox purchases. Install it through TestFlight to continue.": "이 TestFlight 빌드는 테스트 구매만 지원합니다. TestFlight로 설치해 주세요.",
+
+    "The subscription server environment does not match the App Store environment.": "구독 서버와 App Store 거래 환경이 일치하지 않습니다.",
+    "Too many App Store verification requests. Please try again later.": "App Store 구매 확인 요청이 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+
+    "Unable to connect to the App Store. Please try again.": "App Store에 연결할 수 없습니다. 다시 시도해 주세요.",
+    "Your App Store purchase could not be applied to this account.": "이 App Store 구입 항목을 현재 계정에 적용할 수 없었습니다.",
+    "App Store subscriptions require iOS 16 or macOS 13 or later.": "App Store 구독은 iOS 16 또는 macOS 13 이상이 필요합니다.",
+    "The configured App Store in-app purchases are unavailable.": "구성된 App Store 앱 내 구입을 사용할 수 없습니다.",
+    "The App Store transaction could not be verified.": "App Store 거래를 확인할 수 없었습니다.",
+    "The App Store returned an unknown purchase result.": "App Store에서 알 수 없는 구입 결과를 반환했습니다.",
+    "An App Store purchase operation is already in progress.": "App Store 구입 작업이 이미 진행 중입니다.",
+    "No App Store subscription products have been configured.": "구성된 App Store 구독 상품이 없습니다.",
+    "Subscriptions are only available to the bundled application.": "구독은 번들 앱에서만 사용할 수 있습니다.",
+    "Only transactions submitted for verification can be finished.": "검증을 위해 제출된 거래만 완료할 수 있습니다.",
+    "Unknown App Store subscription request.": "알 수 없는 App Store 구독 요청입니다."
 }

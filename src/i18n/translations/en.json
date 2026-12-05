@@ -67,10 +67,10 @@
     },
 
     "CookiesModal": {
-        "header": "Cookies on this website",
-        "text1": "At RMG we use cookies to help ensure that our website and services are able to function properly. These cookies are necessary and so are set automatically.",
+        "header": "Cookies in this application",
+        "text1": "At RMG we use cookies to help ensure that our application and services are able to function properly. These cookies are necessary and so are set automatically.",
         "text2": "We would also like to use some cookies to:",
-        "item1": "improve our website based on how you use it",
+        "item1": "improve our application based on how you use it",
         "text3": "These cookies are optional. If you'd like to accept all optional cookies, select 'Accept all cookies'. If you'd like to reject them, select 'Reject'.",
         "accept": "Accept all cookies",
         "reject": "Reject"
@@ -99,5 +99,41 @@
     },
 
     "Expand": "Expand",
-    "Collapse": "Collapse"
+    "Collapse": "Collapse",
+
+    "Get subscription": "Get subscription",
+    "Subscribe with App Store": "Subscribe with App Store",
+    "{{price}}/year": "{{price}}/year",
+    "Restore Purchases": "Restore Purchases",
+    "No purchases to restore.": "No purchases to restore.",
+    "Unable to restore App Store purchases.": "Unable to restore App Store purchases.",
+    "App Store subscription": "App Store subscription",
+    "Your purchase is awaiting approval.": "Your purchase is awaiting approval.",
+    "Unable to open App Store subscriptions.": "Unable to open App Store subscriptions.",
+    "App Store purchases are unavailable in this version.": "App Store purchases are unavailable in this version.",
+    "Your account changed. Please try again.": "Your account changed. Please try again.",
+    "Unable to verify your App Store purchase. Please try again.": "Unable to verify your App Store purchase. Please try again.",
+    "App Store subscriptions are not available yet. Please try again later.": "App Store subscriptions are not available yet. Please try again later.",
+    "Your purchase is awaiting verification. Please try restoring purchases later.": "Your purchase is awaiting verification. Please try restoring purchases later.",
+
+    "Unable to determine the App Store purchase environment.": "Unable to determine the App Store purchase environment.",
+    "This TestFlight build cannot make production purchases.": "This TestFlight build cannot make production purchases.",
+    "The App Store purchase environment does not match this build.": "The App Store purchase environment does not match this build.",
+    "The App Store payment environment could not be verified.": "The App Store payment environment could not be verified.",
+    "This TestFlight build only supports Sandbox purchases. Install it through TestFlight to continue.": "This TestFlight build only supports Sandbox purchases. Install it through TestFlight to continue.",
+
+    "The subscription server environment does not match the App Store environment.": "The subscription server environment does not match the App Store environment.",
+    "Too many App Store verification requests. Please try again later.": "Too many App Store verification requests. Please try again later.",
+
+    "Unable to connect to the App Store. Please try again.": "Unable to connect to the App Store. Please try again.",
+    "Your App Store purchase could not be applied to this account.": "Your App Store purchase could not be applied to this account.",
+    "App Store subscriptions require iOS 16 or macOS 13 or later.": "App Store subscriptions require iOS 16 or macOS 13 or later.",
+    "The configured App Store in-app purchases are unavailable.": "The configured App Store in-app purchases are unavailable.",
+    "The App Store transaction could not be verified.": "The App Store transaction could not be verified.",
+    "The App Store returned an unknown purchase result.": "The App Store returned an unknown purchase result.",
+    "An App Store purchase operation is already in progress.": "An App Store purchase operation is already in progress.",
+    "No App Store subscription products have been configured.": "No App Store subscription products have been configured.",
+    "Subscriptions are only available to the bundled application.": "Subscriptions are only available to the bundled application.",
+    "Only transactions submitted for verification can be finished.": "Only transactions submitted for verification can be finished.",
+    "Unknown App Store subscription request.": "Unknown App Store subscription request."
 }

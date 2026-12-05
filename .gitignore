@@ -30,3 +30,7 @@ yarn-error.log*
 /.vscode
 /.idea
 .env
+
+# python
+__pycache__/
+*.py[cod]

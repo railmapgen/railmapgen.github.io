@@ -67,10 +67,10 @@
     },
 
     "CookiesModal": {
-        "header": "本網頁のクッキー",
-        "text1": "RMGでは、網頁およびサービスが正常に動作するようにするため、クッキーを使用しています。これらのクッキーは必須であり、デフォルトで有効化されています。",
+        "header": "本アプリのクッキー",
+        "text1": "RMGでは、本アプリおよびサービスが正常に動作するようにするため、クッキーを使用しています。これらのクッキーは必須であり、デフォルトで有効化されています。",
         "text2": "また、クッキーを使用して以下を行います：",
-        "item1": "利用パターンを分析し、網頁の改善に役立てる",
+        "item1": "利用パターンを分析し、本アプリの改善に役立てる",
         "text3": "これらのクッキーは任意です。すべての任意クッキーを許可したい場合は「すべてのクッキーを受け入れる」を選択してください。クッキーを無効にしたい場合は「拒否」を選択してください。",
         "accept": "すべてのクッキーを受け入れる",
         "reject": "拒否"
@@ -107,7 +107,7 @@
     "Collapse": "折りたたむ",
 
     "About": "概要",
-    "Allow cookies to help improve our website": "Cookie を許可して網頁の改善にご協力ください",
+    "Allow cookies to help improve our application": "Cookie を許可してアプリケーションの改善にご協力ください",
     "Appearance": "外観",
     "Back to production environment": "本番環境に戻る",
     "Close all tabs": "すべてのタブを閉じる",
@@ -261,5 +261,41 @@
     "Delete Share": "共有を削除",
     "Create Share Link": "共有リンクを作成",
     "Please be aware that sharing this link does not create a separate copy of your work. Instead, everyone who opens the link will always see the most up-to-date version. So, if you make changes after sharing the link, those changes will be visible to everyone who has the link.": "ご注意：このリンクを共有しても、作品の個別のコピーは作成されません。代わりに、リンクを開いた人は常に最新バージョンを閲覧することになります。そのため、リンク共有後に変更を加えた場合、その変更はリンクをお持ちのすべての方に表示されます。",
-    "Link will be valid as long as you have an active subscription. Otherwise, the link will be invalid after 1 day.": "有効なご購読がある限り、リンクは有効です。それ以外の場合、リンクは 1 日後に無効になります。"
+    "Link will be valid as long as you have an active subscription. Otherwise, the link will be invalid after 1 day.": "有効なご購読がある限り、リンクは有効です。それ以外の場合、リンクは 1 日後に無効になります。",
+
+    "Get subscription": "サブスクリプションを取得",
+    "Subscribe with App Store": "App Store で登録",
+    "{{price}}/year": "{{price}}/年",
+    "Restore Purchases": "購入を復元",
+    "No purchases to restore.": "復元できる購入はありません。",
+    "Unable to restore App Store purchases.": "App Store の購入を復元できません。",
+    "App Store subscription": "App Store サブスクリプション",
+    "Your purchase is awaiting approval.": "購入の承認を待っています。",
+    "Unable to open App Store subscriptions.": "App Store サブスクリプションを開けません。",
+    "App Store purchases are unavailable in this version.": "このバージョンでは App Store で購入できません。",
+    "Your account changed. Please try again.": "アカウントが変更されました。もう一度お試しください。",
+    "Unable to verify your App Store purchase. Please try again.": "App Store の購入を確認できません。もう一度お試しください。",
+    "App Store subscriptions are not available yet. Please try again later.": "App Store サブスクリプションは現在利用できません。後でもう一度お試しください。",
+    "Your purchase is awaiting verification. Please try restoring purchases later.": "購入の確認を待っています。後で購入を復元してください。",
+
+    "Unable to determine the App Store purchase environment.": "App Store の購入環境を判定できません。",
+    "This TestFlight build cannot make production purchases.": "この TestFlight ビルドでは本番環境で購入できません。",
+    "The App Store purchase environment does not match this build.": "App Store の購入環境がこのビルドと一致しません。",
+    "The App Store payment environment could not be verified.": "App Store の支払い環境を確認できません。",
+    "This TestFlight build only supports Sandbox purchases. Install it through TestFlight to continue.": "この TestFlight ビルドはテスト購入のみ対応しています。TestFlight からインストールしてください。",
+
+    "The subscription server environment does not match the App Store environment.": "サブスクリプションサーバーと App Store の取引環境が一致しません。",
+    "Too many App Store verification requests. Please try again later.": "App Store の購入確認リクエストが多すぎます。しばらくしてから再度お試しください。",
+
+    "Unable to connect to the App Store. Please try again.": "App Store に接続できません。もう一度お試しください。",
+    "Your App Store purchase could not be applied to this account.": "この App Store の購入はこのアカウントに適用できませんでした。",
+    "App Store subscriptions require iOS 16 or macOS 13 or later.": "App Store サブスクリプションには iOS 16 または macOS 13 以降が必要です。",
+    "The configured App Store in-app purchases are unavailable.": "設定されている App Store のアプリ内課金は現在利用できません。",
+    "The App Store transaction could not be verified.": "App Store の取引を検証できませんでした。",
+    "The App Store returned an unknown purchase result.": "App Store から不明な購入結果が返されました。",
+    "An App Store purchase operation is already in progress.": "App Store の購入処理がすでに進行中です。",
+    "No App Store subscription products have been configured.": "App Store のサブスクリプション商品が設定されていません。",
+    "Subscriptions are only available to the bundled application.": "サブスクリプションは組み込みアプリ内でのみ利用できます。",
+    "Only transactions submitted for verification can be finished.": "検証用に送信された取引のみ完了できます。",
+    "Unknown App Store subscription request.": "不明な App Store サブスクリプション要求です。"
 }
