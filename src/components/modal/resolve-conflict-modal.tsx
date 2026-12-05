@@ -91,7 +91,7 @@ const ResolveConflictModal = () => {
                         >
                             {t('Replace cloud with local')}
                         </Button>
-                        <Button onClick={() => downloadLocal()}>{t('Download Local save')}</Button>
+                        <Button onClick={() => downloadLocal()}>{t('Download local save')}</Button>
                     </Stack>
                 </Card>
                 <Card withBorder className={classes.card}>
@@ -103,7 +103,7 @@ const ResolveConflictModal = () => {
                         <Button color="red" onClick={() => replaceLocalWithCloud()}>
                             {t('Replace local with cloud')}
                         </Button>
-                        <Button onClick={() => downloadCloud()}>{t('Download Cloud save')}</Button>
+                        <Button onClick={() => downloadCloud()}>{t('Download cloud save')}</Button>
                     </Stack>
                 </Card>
             </Group>
