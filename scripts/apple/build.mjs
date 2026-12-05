@@ -21,6 +21,7 @@ import { prepareResources } from './resources.mjs';
 // A cold macOS consumer can include a full Cargo build. Waiting for that owner
 // is bounded separately from the shorter frontend-preparation wait.
 const consumerLockTimeoutMs = 15 * 60 * 1000;
+const cargoTargetDir = path.join(tauriRoot, 'target');
 
 // Keep the native SwiftPM build system for affected iOS packages so their C
 // entry points remain visible to Rust in Release builds.
@@ -69,7 +70,7 @@ export function iosEnvironment(environment, { sdk, macSdk, tools, version, chann
             .join(path.delimiter),
         SDKROOT: sdk,
         CC_SHELL_ESCAPED_FLAGS: '1',
-        CARGO_TARGET_DIR: path.join(tauriRoot, 'target'),
+        CARGO_TARGET_DIR: cargoTargetDir,
         IPHONEOS_DEPLOYMENT_TARGET: '15.0',
         TAURI_IOS_PROJECT_PATH: appleRoot,
         TAURI_IOS_APP_NAME: 'railmapgen',
@@ -140,7 +141,7 @@ async function buildIos(tools, config, channel) {
             env[key] = `${process.env[key] ?? ''} -isysroot ${shellQuote(sdk)} ${minimumFlag}`.trim();
         }
         run(tools.cargo, cargoArguments(platform, arch, config), { cwd: tauriRoot, env });
-        const source = path.join(env.CARGO_TARGET_DIR, triple, config.toLowerCase(), 'libapp_lib.a');
+        const source = path.join(cargoTargetDir, triple, config.toLowerCase(), 'libapp_lib.a');
         const destination = path.join(appleRoot, 'Externals', platform, arch, process.env.CONFIGURATION);
         if (!existsSync(source)) throw new Error(`Cargo succeeded without creating ${source}.`);
         mkdirSync(destination, { recursive: true });
@@ -151,8 +152,10 @@ async function buildIos(tools, config, channel) {
 export function macosEnvironment(environment, tools, channel) {
     const env = {
         ...environment,
-        PATH: [path.dirname(tools.cargo), path.dirname(tools.node), environment.PATH].filter(Boolean).join(path.delimiter),
-        CARGO_TARGET_DIR: path.join(tauriRoot, 'target'),
+        PATH: [path.dirname(tools.cargo), path.dirname(tools.node), environment.PATH]
+            .filter(Boolean)
+            .join(path.delimiter),
+        CARGO_TARGET_DIR: cargoTargetDir,
         RMT_APPLE_CHANNEL: resolveAppleChannel(channel, environment, tools),
     };
     // A Tauri subprocess must not inherit Xcode's product/executable names.
@@ -199,13 +202,7 @@ async function buildMacos(tools, config, channel) {
                 { cwd: tauriRoot, env }
             );
             const appName = 'Rail Map Toolkit.app';
-            const source = path.join(
-                env.CARGO_TARGET_DIR,
-                tools.hostTriple,
-                config.toLowerCase(),
-                'bundle/macos',
-                appName
-            );
+            const source = path.join(cargoTargetDir, tools.hostTriple, config.toLowerCase(), 'bundle/macos', appName);
             if (!existsSync(path.join(source, 'Contents/MacOS/railmapgen')))
                 throw new Error(`Tauri did not create ${source}.`);
             const destination = path.join(buildRoot, 'macos', config, appName);
