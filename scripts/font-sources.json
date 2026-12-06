@@ -19,9 +19,33 @@
         "url": "https://github.com/notofonts/noto-cjk",
         "split": true
     },
+    "NotoSansSC-Bold": {
+        "file": "NotoSansSC-Bold.ttf",
+        "displayName": "Noto Sans SC Bold",
+        "url": "https://fonts.google.com/noto/specimen/Noto+Sans+SC",
+        "split": true
+    },
     "Arimo": {
         "file": "Arimo-Regular.ttf",
         "displayName": "Arimo Regular",
+        "url": "https://github.com/googlefonts/arimo",
+        "split": false
+    },
+    "Arimo-Bold": {
+        "file": "Arimo-Bold.ttf",
+        "displayName": "Arimo Bold",
+        "url": "https://github.com/googlefonts/arimo",
+        "split": false
+    },
+    "Arimo-Italic": {
+        "file": "Arimo-Italic.ttf",
+        "displayName": "Arimo Italic",
+        "url": "https://github.com/googlefonts/arimo",
+        "split": false
+    },
+    "Arimo-BoldItalic": {
+        "file": "Arimo-BoldItalic.ttf",
+        "displayName": "Arimo Bold Italic",
         "url": "https://github.com/googlefonts/arimo",
         "split": false
     },

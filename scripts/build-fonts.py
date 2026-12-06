@@ -27,9 +27,10 @@ def json_text(value: object) -> str:
     return json.dumps(value, ensure_ascii=False, indent=4) + "\n"
 
 
-def variation_sequences(font: TTFont) -> dict[tuple[int, int], str | None]:
+def variation_sequences(font: TTFont) -> dict[tuple[int, int], str | bool | None]:
+    has_glyph_names = "CFF " in font or "CFF2" in font or font["post"].formatType != 3.0
     return {
-        (base, selector): glyph
+        (base, selector): (glyph if has_glyph_names else glyph is not None)
         for table in font["cmap"].tables
         if table.format == 14
         for selector, pairs in table.uvsDict.items()
@@ -114,7 +115,7 @@ def encode_font(source_bytes: bytes, codepoints: set[int], split: bool) -> bytes
 def verify_font(
     content: bytes,
     expected: set[int],
-    expected_uvs: dict[tuple[int, int], str | None],
+    expected_uvs: dict[tuple[int, int], str | bool | None],
 ) -> None:
     if content[:4] != b"wOF2":
         raise ValueError("Generated resource is not a WOFF2 font")
@@ -203,7 +204,11 @@ def process(check: bool) -> None:
             "url": metadata["url"],
             "configs": configs,
         }
-        stale_names = {p.name for p in FONT_DIR.glob(f"{Path(metadata['file']).stem}*.woff2")} - expected_names
+        stem = Path(metadata["file"]).stem
+        stale_names = (
+            {p.name for p in FONT_DIR.glob(f"{stem}.*.woff2")}
+            | ({f"{stem}.woff2"} if (FONT_DIR / f"{stem}.woff2").exists() else set())
+        ) - expected_names
         if stale_names:
             if check:
                 raise ValueError(f"Stale generated resources: {', '.join(sorted(stale_names))}")
