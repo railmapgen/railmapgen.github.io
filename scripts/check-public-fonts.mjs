@@ -2,6 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Verify that public/fonts/ only contains generated web fonts, manifests, and license files,
+// and that all source fonts declared in scripts/font-sources.json exist under tauri/fonts/.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const publicFontsDir = path.join(root, 'public', 'fonts');
 const tauriFontsDir = path.join(root, 'tauri', 'fonts');
@@ -17,6 +19,7 @@ const sources = JSON.parse(fs.readFileSync(sourcesPath, 'utf8'));
 const errors = [];
 const referencedFiles = new Set();
 
+// 1. Every /fonts/<file> URL in config.json must exist in public/fonts/ and be a generated web font (not raw TTF/OTF).
 for (const [family, definition] of Object.entries(config)) {
     for (const entry of definition.configs ?? []) {
         const faces = Array.isArray(entry) ? entry : [entry];
@@ -38,6 +41,7 @@ for (const [family, definition] of Object.entries(config)) {
     }
 }
 
+// 2. Reject any extra or accidentally dropped files in public/fonts/ outside the manifest and licenses.
 for (const entry of fs.readdirSync(publicFontsDir)) {
     if (ALLOWED_STATIC_FILES.has(entry) || /-LICENSE\.txt$/i.test(entry) || referencedFiles.has(entry)) {
         continue;
@@ -49,10 +53,14 @@ for (const entry of fs.readdirSync(publicFontsDir)) {
     );
 }
 
+// 3. Every source font listed in scripts/font-sources.json must exist in tauri/fonts/.
 for (const [family, metadata] of Object.entries(sources)) {
-    const sourceFile = path.join(tauriFontsDir, metadata.file);
-    if (!fs.existsSync(sourceFile)) {
-        errors.push(`Missing source font for "${family}": tauri/fonts/${metadata.file}`);
+    const faceSpecs = metadata.faces ?? [{ file: metadata.file }];
+    for (const face of faceSpecs) {
+        const sourceFile = path.join(tauriFontsDir, face.file);
+        if (!fs.existsSync(sourceFile)) {
+            errors.push(`Missing source font for "${family}": tauri/fonts/${face.file}`);
+        }
     }
 }
 

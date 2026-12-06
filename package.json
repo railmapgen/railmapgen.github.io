@@ -11,7 +11,7 @@
         "@mantine/hooks": "^9.1.0",
         "@railmapgen/mantine-components": "^1.0.0",
         "@railmapgen/rmg-runtime": "^13.1.0",
-        "@railmapgen/rmg-translate": "^3.5.3",
+        "@railmapgen/rmg-translate": "^3.5.5",
         "@reduxjs/toolkit": "^2.11.2",
         "clsx": "^2.1.1",
         "react": "^19.2.5",
@@ -49,11 +49,11 @@
         "dev": "vite --host",
         "build": "node scripts/check-public-fonts.mjs && tsc && vite build",
         "test": "vitest run --coverage",
-        "lint": "eslint src contributors download runtime-demo",
-        "lint:fix": "eslint src contributors download runtime-demo --fix",
+        "lint": "eslint src contributors download privacy runtime-demo",
+        "lint:fix": "eslint src contributors download privacy runtime-demo --fix",
         "preview": "vite preview --host",
         "fonts:build": "python3 scripts/build-fonts.py",
         "fonts:check": "node scripts/check-public-fonts.mjs && python3 -B scripts/test-fonts.py && python3 scripts/build-fonts.py --check"
     },
-    "version": "3.2.45"
+    "version": "3.2.50"
 }

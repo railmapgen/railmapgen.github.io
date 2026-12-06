@@ -14,40 +14,60 @@
         "split": false
     },
     "Noto Sans CJK SC": {
-        "file": "NotoSansCJKsc-Regular.otf",
-        "displayName": "Noto Sans CJK SC Regular",
+        "displayName": "Noto Sans CJK SC",
         "url": "https://github.com/notofonts/noto-cjk",
-        "split": true
-    },
-    "NotoSansSC-Bold": {
-        "file": "NotoSansSC-Bold.ttf",
-        "displayName": "Noto Sans SC Bold",
-        "url": "https://fonts.google.com/noto/specimen/Noto+Sans+SC",
-        "split": true
+        "split": true,
+        "faces": [
+            {
+                "file": "NotoSansCJKsc-Regular.otf",
+                "descriptors": {
+                    "weight": "400",
+                    "style": "normal"
+                }
+            },
+            {
+                "file": "NotoSansCJKsc-Bold.otf",
+                "descriptors": {
+                    "weight": "700",
+                    "style": "normal"
+                }
+            }
+        ]
     },
     "Arimo": {
-        "file": "Arimo-Regular.ttf",
-        "displayName": "Arimo Regular",
+        "displayName": "Arimo",
         "url": "https://github.com/googlefonts/arimo",
-        "split": false
-    },
-    "Arimo-Bold": {
-        "file": "Arimo-Bold.ttf",
-        "displayName": "Arimo Bold",
-        "url": "https://github.com/googlefonts/arimo",
-        "split": false
-    },
-    "Arimo-Italic": {
-        "file": "Arimo-Italic.ttf",
-        "displayName": "Arimo Italic",
-        "url": "https://github.com/googlefonts/arimo",
-        "split": false
-    },
-    "Arimo-BoldItalic": {
-        "file": "Arimo-BoldItalic.ttf",
-        "displayName": "Arimo Bold Italic",
-        "url": "https://github.com/googlefonts/arimo",
-        "split": false
+        "split": false,
+        "faces": [
+            {
+                "file": "Arimo-Regular.ttf",
+                "descriptors": {
+                    "weight": "400",
+                    "style": "normal"
+                }
+            },
+            {
+                "file": "Arimo-Bold.ttf",
+                "descriptors": {
+                    "weight": "700",
+                    "style": "normal"
+                }
+            },
+            {
+                "file": "Arimo-Italic.ttf",
+                "descriptors": {
+                    "weight": "400",
+                    "style": "italic"
+                }
+            },
+            {
+                "file": "Arimo-BoldItalic.ttf",
+                "descriptors": {
+                    "weight": "700",
+                    "style": "italic"
+                }
+            }
+        ]
     },
     "Taipei Sans TC Beta": {
         "file": "TaipeiSansTCBeta-Regular.ttf",

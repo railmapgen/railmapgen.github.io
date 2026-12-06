@@ -15,6 +15,7 @@
 2. (Optional) Place the font's license file as `public/fonts/<Name>-LICENSE.txt`.
 3. Add or update an entry in `scripts/font-sources.json`:
 
+   Single-face family:
    ```json
    {
        "Font Family Name": {
@@ -27,12 +28,28 @@
    }
    ```
 
+   Multi-weight/style family (e.g. `Arimo`, `Noto Sans CJK SC`):
+   ```json
+   {
+       "Font Family Name": {
+           "displayName": "Display Name shown in Web Fonts dialog",
+           "url": "https://upstream-font-homepage.example/",
+           "split": false,
+           "faces": [
+               { "file": "MyFont-Regular.ttf", "descriptors": { "weight": "400", "style": "normal" } },
+               { "file": "MyFont-Bold.ttf", "descriptors": { "weight": "700", "style": "normal" } }
+           ]
+       }
+   }
+   ```
+
    **Field reference:**
    - **Key (`"Font Family Name"`)**: CSS `font-family` name matching `config.json` and the font's OpenType family name (`nameID=1`).
-   - **`file`** (required): Filename inside `tauri/fonts/`.
+   - **`file`** (required for single-face families): Filename inside `tauri/fonts/`.
+   - **`faces`** (required for multi-weight/style families): Array of `{ file, descriptors }` entries registered under the same CSS `font-family` (e.g. `weight`, `style`).
    - **`displayName`** (required): Human-readable name displayed in the Web Fonts dialog.
    - **`url`** (required): Official homepage or download URL linked from the Web Fonts dialog.
-   - **`split`** (required): `true` for large CJK fonts (splits into ~20 `unicode-range` `.woff2` shards); `false` for smaller Western fonts (outputs a single `.woff2`).
+   - **`split`** (required): `true` for large CJK fonts (splits into ~20 `unicode-range` `.woff2` shards per face); `false` for smaller Western fonts (outputs a single `.woff2` per face).
    - **`local`** (optional): Local font name to try via `local(...)` before falling back to the remote `.woff2` (used by `Vegur-Bold` and `Vegur-Regular`).
 
 4. Regenerate and verify the web fonts (requires Python 3.10+ with `scripts/requirements-fonts.txt` installed, e.g. in a temporary virtual environment):
