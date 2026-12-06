@@ -33,7 +33,7 @@ export default function MultiInstanceModal() {
             <Text>{t('You cannot open multiple Rail Map Toolkit at the same time. Please close this window.')}</Text>
             <Group mt="xs">
                 <Button variant="default" onClick={handleRestart} loading={isLoading} disabled={isLoading}>
-                    {t('Restart RMT in this window')}
+                    {t('Restart Rail Map Toolkit in this window')}
                 </Button>
             </Group>
         </Modal>

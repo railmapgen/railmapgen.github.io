@@ -23,7 +23,7 @@ export default function ContributorModal() {
                     href="https://github.com/railmapgen/rmg/wiki/How-to-add-color-palette-and-line-templates"
                     target="_blank"
                 >
-                    {t('Contribution Wiki')}
+                    {t('Contribution wiki')}
                 </Button>
             </Group>
         </RMPageBody>

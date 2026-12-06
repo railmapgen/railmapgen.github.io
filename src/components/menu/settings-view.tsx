@@ -32,7 +32,7 @@ export default function SettingsView() {
     const appearanceOptions = [
         { value: 'light', label: t('Light') },
         { value: 'dark', label: t('Dark') },
-        { value: 'system', label: t('System') },
+        { value: 'system', label: t('Follow system') },
     ];
 
     return (
@@ -88,7 +88,7 @@ export default function SettingsView() {
                         leftSection={<MdOutlineSaveAlt />}
                         onClick={() => setIsLocalStorageOpen(true)}
                     >
-                        {t('Export Local Storage')}
+                        {t('Export local storage')}
                     </Button>
                 )}
             </Stack>
