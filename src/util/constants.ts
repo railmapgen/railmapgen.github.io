@@ -52,6 +52,8 @@ export enum API_ENDPOINT {
     USER = '/users',
     SUBSCRIPTION = '/subscription',
     SUBSCRIPTION_REDEEM = '/subscription/redeem',
+    APPLE_IAP_CONTEXT = '/iap/context',
+    APPLE_IAP_TRANSACTIONS = '/iap/apple/transactions',
     SAVES = '/saves',
     SHARE = '/share',
 }
