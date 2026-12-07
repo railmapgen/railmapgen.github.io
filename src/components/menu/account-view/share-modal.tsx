@@ -181,14 +181,14 @@ const ShareModal: React.FC<ShareModalProps> = ({ opened, onClose, shareSaveInfo 
                             ).toLocaleString()}
                         </Text>
                         <Button color="red" onClick={handleDeleteShare} ml="xs" size="sm" variant="light">
-                            {t('Delete Share')}
+                            {t('Delete share')}
                         </Button>
                     </Group>
                 </Stack>
             ) : (
                 <Group>
                     <Button onClick={handleCreateShare} leftSection={<MdContentCopy />}>
-                        {t('Create Share Link')}
+                        {t('Create share link')}
                     </Button>
                 </Group>
             )}

@@ -86,7 +86,7 @@ export default function NavMenu() {
                 onClick: () => openTempApp('contributors'),
             },
         },
-        { key: 'support', label: t('Help & support'), Icon: <MdOutlineHelpOutline size={22} /> },
+        { key: 'support', label: t('Help and support'), Icon: <MdOutlineHelpOutline size={22} /> },
         { key: 'language', label: t('Language'), Icon: <MdOutlineTranslate size={22} /> },
         { key: 'settings', label: t('Settings'), Icon: <MdOutlineSettings size={22} /> },
     ];

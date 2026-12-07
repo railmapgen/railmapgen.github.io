@@ -66,7 +66,7 @@ const SavesSection = () => {
     const handleCreateNewSave = async () => {
         const save = await getRMPSave(SAVE_KEY.RMP);
         if (!isLoggedIn || !save || !token || !userId) {
-            showErrorToast(t('Failed to get the RMP save!'));
+            showErrorToast(t('Failed to get the Rail Map Painter save!'));
             return;
         }
         const { data, hash } = save;
@@ -108,7 +108,7 @@ const SavesSection = () => {
         if (saveId === localCurrentSaveId) {
             setSyncButtonIsLoading(saveId);
             if (isUpdateDisabled(saveId)) {
-                showErrorToast(t('Can not sync this save!'));
+                showErrorToast(t('Cannot sync this save!'));
                 setSyncButtonIsLoading(undefined);
                 return;
             }

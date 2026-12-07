@@ -29,7 +29,7 @@ const LoginView = (props: { setLoginState: (_: 'login' | 'register' | 'forgot-pa
             if (error) {
                 dispatch(
                     addNotification({
-                        title: t('Unable to login'),
+                        title: t('Unable to log in'),
                         message: error,
                         type: 'error',
                         duration: 9000,

@@ -64,7 +64,9 @@ describe('RedeemModal notifications', () => {
             return { status: 200, json: async () => ({ subscriptions: [] }) } as Response;
         });
         render(<RedeemModal opened onClose={onClose} />, { store });
-        fireEvent.change(screen.getByRole('textbox', { name: 'CDKey' }), { target: { value: ' test-code ' } });
+        fireEvent.change(screen.getByRole('textbox', { name: 'Redemption code' }), {
+            target: { value: ' test-code ' },
+        });
         fireEvent.click(screen.getByRole('button', { name: 'Redeem' }));
 
         await waitFor(() =>
@@ -158,7 +160,7 @@ describe('RedeemModal App Store subscription entry', () => {
         expect(screen.queryAllByRole('link')).toHaveLength(0);
         expect(screen.queryAllByRole('textbox')).toHaveLength(0);
         expect(screen.queryByText('爱发电')).not.toBeInTheDocument();
-        expect(screen.queryByText('Community Reviews')).not.toBeInTheDocument();
+        expect(screen.queryByText('Community review')).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Redeem' })).not.toBeInTheDocument();
         expect(screen.queryByText('Already have a code?')).not.toBeInTheDocument();
 
@@ -205,8 +207,8 @@ describe('RedeemModal App Store subscription entry', () => {
             'href',
             'https://ifdian.net/item/9c8b220c614311efab2d52540025c377'
         );
-        expect(screen.getByRole('link', { name: /Community Reviews/ })).toBeInTheDocument();
-        expect(screen.getByRole('textbox', { name: 'CDKey' })).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: /Community review/ })).toBeInTheDocument();
+        expect(screen.getByRole('textbox', { name: 'Redemption code' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Subscribe with App Store' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Restore Purchases' })).not.toBeInTheDocument();
     });

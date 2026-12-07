@@ -14,7 +14,7 @@ export default function DonatorSection() {
         <RMSection>
             <RMSectionHeader>
                 <Title order={2} size="h4">
-                    {'❤️ ' + t('Donators')}
+                    {'❤️ ' + t('Donors')}
                 </Title>
             </RMSectionHeader>
 
@@ -22,7 +22,7 @@ export default function DonatorSection() {
                 <LoadingOverlay visible={isLoading} />
 
                 {isError && (
-                    <Alert color="yellow" icon={<MdWarning />} title={t('Unable to load donators')} flex={1}></Alert>
+                    <Alert color="yellow" icon={<MdWarning />} title={t('Unable to load donors')} flex={1}></Alert>
                 )}
 
                 {!isError && donators && (
