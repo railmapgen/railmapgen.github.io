@@ -55,5 +55,5 @@
         "fonts:build": "python3 scripts/build-fonts.py",
         "fonts:check": "node scripts/check-public-fonts.mjs && python3 -B scripts/test-fonts.py && python3 scripts/build-fonts.py --check"
     },
-    "version": "3.2.50"
+    "version": "3.2.51"
 }
