@@ -1,0 +1,78 @@
+{
+    "Vegur-Bold": {
+        "file": "Vegur-Bold.ttf",
+        "displayName": "Vegur Bold",
+        "url": "https://tipotype.com/underground/vegur/",
+        "local": "Vegur-Bold",
+        "split": false
+    },
+    "Vegur-Regular": {
+        "file": "Vegur-Regular.ttf",
+        "displayName": "Vegur Regular",
+        "url": "https://tipotype.com/underground/vegur/",
+        "local": "Vegur-Regular",
+        "split": false
+    },
+    "Noto Sans CJK SC": {
+        "displayName": "Noto Sans CJK SC",
+        "url": "https://github.com/notofonts/noto-cjk",
+        "split": true,
+        "faces": [
+            {
+                "file": "NotoSansCJKsc-Regular.otf",
+                "descriptors": {
+                    "weight": "400",
+                    "style": "normal"
+                }
+            },
+            {
+                "file": "NotoSansCJKsc-Bold.otf",
+                "descriptors": {
+                    "weight": "700",
+                    "style": "normal"
+                }
+            }
+        ]
+    },
+    "Arimo": {
+        "displayName": "Arimo",
+        "url": "https://github.com/googlefonts/arimo",
+        "split": false,
+        "faces": [
+            {
+                "file": "Arimo-Regular.ttf",
+                "descriptors": {
+                    "weight": "400",
+                    "style": "normal"
+                }
+            },
+            {
+                "file": "Arimo-Bold.ttf",
+                "descriptors": {
+                    "weight": "700",
+                    "style": "normal"
+                }
+            },
+            {
+                "file": "Arimo-Italic.ttf",
+                "descriptors": {
+                    "weight": "400",
+                    "style": "italic"
+                }
+            },
+            {
+                "file": "Arimo-BoldItalic.ttf",
+                "descriptors": {
+                    "weight": "700",
+                    "style": "italic"
+                }
+            }
+        ]
+    },
+    "Taipei Sans TC Beta": {
+        "file": "TaipeiSansTCBeta-Regular.ttf",
+        "displayName": "台北黑體 Regular",
+        "url": "https://sites.google.com/view/jtfoundry/zh-tw/downloads",
+        "split": true
+    }
+}

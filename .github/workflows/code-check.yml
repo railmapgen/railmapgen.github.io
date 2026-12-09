@@ -16,5 +16,6 @@ jobs:
       - run: npm ci
       - name: Check
         run: |
+          node scripts/check-public-fonts.mjs
           npm run lint
           npm run test
