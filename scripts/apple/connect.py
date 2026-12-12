@@ -409,16 +409,16 @@ def prepare(environment):
     github_env = Path(required(environment, "GITHUB_ENV"))
     root = signing_root(environment)
     root.mkdir(mode=0o700, parents=True, exist_ok=True)
-    api_key = root / f"AuthKey_{key_id}.p8"
-    if api_key.exists():
-        api_key.unlink()
-    fd = os.open(api_key, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    p8_path = root / f"AuthKey_{key_id}.p8"
+    if p8_path.exists():
+        p8_path.unlink()
+    fd = os.open(p8_path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     with os.fdopen(fd, "w", encoding="utf-8") as stream:
         stream.write(key + "\n")
     options_file = root / "ExportOptions.plist"
     options_file.write_bytes(plistlib.dumps(export_options(release_mode, team)))
     values = {
-        "RMT_CONNECT_API_KEY_PATH": str(api_key),
+        "RMT_CONNECT_API_KEY_PATH": str(p8_path),
         "RMT_EXPORT_OPTIONS_PLIST": str(options_file),
     }
     check(all("\n" not in value and "\r" not in value for value in values.values()), "Invalid path in the signing environment.")

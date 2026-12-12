@@ -35,19 +35,23 @@ private func invokeExport(
     }
 }
 
+private struct PresenterError: Error {
+    let message: String
+}
+
 @MainActor
-private func topPresenter(for webView: WKWebView) -> Result<UIViewController, String> {
+private func topPresenter(for webView: WKWebView) -> Result<UIViewController, PresenterError> {
     guard let window = webView.window else {
-        return .failure("The application window is not attached")
+        return .failure(PresenterError(message: "The application window is not attached"))
     }
     guard var presenter = window.rootViewController else {
-        return .failure("The application has no presentation controller")
+        return .failure(PresenterError(message: "The application has no presentation controller"))
     }
     while let presented = presenter.presentedViewController {
         presenter = presented
     }
     if presenter.isBeingDismissed || presenter.isBeingPresented || presenter.viewIfLoaded?.window == nil {
-        return .failure("The application is not ready to present a controller")
+        return .failure(PresenterError(message: "The application is not ready to present a controller"))
     }
     return .success(presenter)
 }
@@ -151,8 +155,8 @@ public func RMTPresentExport(
         switch topPresenter(for: webView) {
         case .success(let controller):
             presenter = controller
-        case .failure(let message):
-            invokeExport(callback, context, false, message)
+        case .failure(let error):
+            invokeExport(callback, context, false, error.message)
             return
         }
 
