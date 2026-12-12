@@ -8,8 +8,9 @@ import { Button, Stack, Text, Title } from '@mantine/core';
 
 export default function FontsSection() {
     const { t } = useTranslation();
-
     const { remoteFonts } = useRootSelector(state => state.app);
+
+    if (rmgRuntime.getInstance() === 'AppStore') return null;
 
     return (
         <RMSection>

@@ -2909,6 +2909,7 @@ dependencies = [
  "tauri-plugin-dialog",
  "tauri-plugin-http",
  "tauri-plugin-updater",
+ "ttf-parser",
  "xmltree",
 ]
 

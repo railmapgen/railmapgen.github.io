@@ -1,0 +1,39 @@
+{
+  "components": {
+    "rmg": "RMG",
+    "rmg-palette": "RMG Palette",
+    "rmg-templates": "RMG Templates",
+    "rmp": "RMP",
+    "rmp-gallery": "RMP Gallery",
+    "rmp-designer": "RMP Designer",
+    "rma": "RMA",
+    "rsg": "RSG"
+  },
+  "locales": {
+    "en": {
+      "summary": "Routine update with the latest offline Rail Map Toolkit applications, stability improvements, and bug fixes.",
+      "versionsHeading": "Bundled application versions:",
+      "hostLabel": "Rail Map Toolkit"
+    },
+    "zh-Hans": {
+      "summary": "例行更新，内置最新离线版铁路线路图工具箱各子应用，并包含稳定性优化与问题修复。",
+      "versionsHeading": "内置应用版本：",
+      "hostLabel": "铁路线路图工具箱"
+    },
+    "zh-Hant": {
+      "summary": "例行更新，內建最新離線版鐵路路線圖工具箱各子應用程式，並包含穩定性最佳化與問題修復。",
+      "versionsHeading": "內建應用程式版本：",
+      "hostLabel": "鐵路路線圖工具箱"
+    },
+    "ja": {
+      "summary": "定期アップデートです。最新のオフライン対応各ツールを収録し、安定性の向上と不具合の修正を行いました。",
+      "versionsHeading": "収録アプリバージョン：",
+      "hostLabel": "Rail Map Toolkit"
+    },
+    "ko": {
+      "summary": "정기 업데이트입니다. 최신 오프라인 하위 앱을 포함하고 안정성 개선 및 버그 수정을 반영했습니다.",
+      "versionsHeading": "포함된 앱 버전:",
+      "hostLabel": "Rail Map Toolkit"
+    }
+  }
+}

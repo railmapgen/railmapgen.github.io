@@ -6,3 +6,15 @@
 ![GitHub License](https://img.shields.io/github/license/railmapgen/railmapgen.github.io)
 ![GitHub package.json version](https://img.shields.io/github/package-json/v/railmapgen/railmapgen.github.io)
 ![GitHub top language](https://img.shields.io/github/languages/top/railmapgen/railmapgen.github.io)
+
+## Apple Development
+
+Native iOS and macOS Xcode projects are generated locally from this repository:
+
+```bash
+npm ci
+npm run apple:generate
+npm run apple:open
+```
+
+See [docs/apple-development.md](docs/apple-development.md) for prerequisites, offline resources, and App Store Connect uploads.
