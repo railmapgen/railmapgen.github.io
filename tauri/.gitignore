@@ -6,9 +6,10 @@
 /ui/
 /.build/
 
-# Apple native projects and local Xcode workspace are regenerated
-/gen/apple/
-/gen/macos/
-/gen/xcode/
+# Generated iOS build outputs, signing files, and user Xcode state
+/gen/apple/Externals/
+/gen/apple/build/
+/gen/apple/ExportOptions.plist
+/gen/apple/**/*.xcuserdata/
 /gen/schemas/iOS-schema.json
 /gen/schemas/mobile-schema.json

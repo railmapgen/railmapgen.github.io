@@ -25,17 +25,6 @@
     flex: 1;
 }
 
-:global(html.rmt-native-edge-to-edge) .app-container {
-    min-width: 0;
-    padding: 0;
-
-    iframe {
-        min-width: 0;
-        width: 100%;
-        height: 100%;
-    }
-}
-
 .welcome {
     height: 100%;
     overflow: auto;
@@ -306,8 +295,4 @@
     .welcome-app-description {
         font-size: var(--mantine-font-size-xs);
     }
-}
-
-:global(html.rmt-native-edge-to-edge) .welcome {
-    padding-top: 56px;
 }

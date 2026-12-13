@@ -15,84 +15,10 @@ export const childApplications = [
     'rsg',
 ];
 
-const assetDirectory = '_rmt-native';
-
 async function exists(filename) {
     return stat(filename).then(
         () => true,
         () => false
-    );
-}
-
-async function* files(directory) {
-    for (const entry of await readdir(directory, { withFileTypes: true })) {
-        if (entry.name === '.git') continue;
-        const filename = path.join(directory, entry.name);
-        if (entry.isSymbolicLink()) throw new Error(`Cannot bundle a symbolic link: ${filename}`);
-        if (entry.isDirectory()) yield* files(filename);
-        else if (entry.isFile()) yield filename;
-    }
-}
-
-/** Route published child styles through the host-owned, already-consumed insets. */
-export function normalizeChildSafeArea(source) {
-    const pattern = /\benv\(\s*safe-area-inset-(top|right|bottom|left)\b/gi;
-    let result = '';
-    let cursor = 0;
-    for (const match of source.matchAll(pattern)) {
-        const start = match.index;
-        if (start < cursor) continue;
-        const edge = match[1].toLowerCase();
-        let depth = 1;
-        let index = start + match[0].length;
-        while (index < source.length && depth > 0) {
-            const ch = source[index++];
-            if (ch === '(') depth++;
-            else if (ch === ')') depth--;
-        }
-        if (depth !== 0) continue;
-        result += source.slice(cursor, start) + `var(--rmt-safe-area-${edge},0px)`;
-        cursor = index;
-    }
-    return cursor === 0 ? source : result + source.slice(cursor);
-}
-
-/** Add local, offline-only native styles without changing the published source cache. */
-export function injectNativeLayout(html, component) {
-    if (!/<html\b/i.test(html) || !/<\/head\s*>/i.test(html)) {
-        throw new Error(`${component}: invalid HTML entry (missing html/head)`);
-    }
-    if (html.includes('data-rmt-native-assets=')) return html;
-    html = html.replace(/<html\b([^>]*)>/i, (_, attributes) => {
-        const classes = attributes.match(/\bclass\s*=\s*(["'])(.*?)\1/i);
-        if (classes)
-            attributes = attributes.replace(
-                classes[0],
-                () => `class=${classes[1]}${classes[2]} rmt-native-edge-to-edge${classes[1]}`
-            );
-        else attributes += ' class="rmt-native-edge-to-edge"';
-        return `<html${attributes} data-rmt-component="${component}">`;
-    });
-    if (/<meta\b[^>]*\bname\s*=\s*["']viewport["'][^>]*>/i.test(html)) {
-        html = html.replace(/<meta\b[^>]*\bname\s*=\s*["']viewport["'][^>]*>/i, meta => {
-            const content = meta.match(/\bcontent\s*=\s*(["'])(.*?)\1/i);
-            const cleaned = (content?.[2] ?? 'width=device-width, initial-scale=1')
-                .replace(/(?:^|,)\s*viewport-fit\s*=\s*[^,]+/gi, '')
-                .replace(/^\s*,\s*/, '')
-                .trim();
-            const viewport = cleaned ? `${cleaned}, viewport-fit=cover` : 'viewport-fit=cover';
-            const attribute = `content="${viewport}"`;
-            return content ? meta.replace(content[0], () => attribute) : meta.replace(/\s*\/?>$/, ` ${attribute} />`);
-        });
-    } else {
-        html = html.replace(
-            /<head\b[^>]*>/i,
-            '$&\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />'
-        );
-    }
-    return html.replace(
-        /<\/head\s*>/i,
-        `<link data-rmt-native-assets="1" rel="stylesheet" href="/${assetDirectory}/edge-to-edge.css" />\n</head>`
     );
 }
 
@@ -144,7 +70,7 @@ async function loadCachedApplication(root, component, { refreshAssets, offline }
     const valid = (await exists(path.join(cache, '.git'))) && (await exists(path.join(cache, 'index.html')));
     if (offline && (!valid || refreshAssets)) {
         throw new Error(
-            `${component}: offline resource cache is missing. Run npm run apple:generate in Terminal first.`
+            `${component}: offline resource cache is missing. Run npm run apple:resources in Terminal first.`
         );
     }
     const repository = `https://github.com/railmapgen/${component}.git`;
@@ -196,34 +122,7 @@ async function copyApplication(source, destination) {
     await cp(source, destination, { recursive: true, filter: filename => path.basename(filename) !== '.git' });
 }
 
-async function normalizeChildApplication(directory) {
-    for await (const filename of files(directory)) {
-        if (!['.css', '.js', '.mjs', '.html'].includes(path.extname(filename).toLowerCase())) continue;
-        const source = await readFile(filename, 'utf8');
-        const normalized = normalizeChildSafeArea(source);
-        if (normalized !== source) await writeFile(filename, normalized);
-    }
-}
-
-async function adaptApplication(directory, component, { isHostRoot = false } = {}) {
-    const rootIndex = path.join(directory, 'index.html');
-    for await (const filename of files(directory)) {
-        if (path.extname(filename).toLowerCase() !== '.html') continue;
-        const html = await readFile(filename, 'utf8');
-        if (!/<html\b/i.test(html) && filename !== rootIndex) continue;
-        // Nested host sub-apps (contributors, privacy, download, runtime-demo) run inside
-        // iframes and should be styled as child documents, not as the top-level host shell.
-        let targetComponent = component;
-        if (isHostRoot && filename !== rootIndex) {
-            const relDir = path.relative(directory, path.dirname(filename)).split(path.sep)[0];
-            targetComponent = relDir || component;
-        }
-        try {
-            await writeFile(filename, injectNativeLayout(html, targetComponent));
-        } catch (error) {
-            throw new Error(`${targetComponent}/${path.relative(directory, filename)}: ${error.message}`);
-        }
-    }
+async function setAppStoreInstance(directory) {
     const infoPath = path.join(directory, 'info.json');
     const info = JSON.parse(await readFile(infoPath, 'utf8'));
     info.instance = 'AppStore';
@@ -231,7 +130,7 @@ async function adaptApplication(directory, component, { isHostRoot = false } = {
 }
 
 /**
- * Prepare a complete Apple resource tree. Generation may download; Xcode must use offline:true.
+ * Prepare a complete Apple resource tree. CLI may download; Xcode must use offline:true.
  */
 export async function prepareResources({
     refreshAssets = false,
@@ -267,16 +166,11 @@ async function prepareResourcesLocked({ refreshAssets, buildHost, offline, root 
         const hostInfo = JSON.parse(await readFile(path.join(root, 'info.json'), 'utf8'));
         Object.assign(hostInfo, { version: pkg.version, environment: 'PRD', instance: 'AppStore' });
         await writeFile(path.join(stage, 'info.json'), JSON.stringify(hostInfo, null, 2) + '\n');
-        await adaptApplication(stage, 'host', { isHostRoot: true });
         for (const application of applications) {
             const destination = path.join(stage, application.component);
             await copyApplication(application.cache, destination);
-            await normalizeChildApplication(destination);
-            await adaptApplication(destination, application.component);
+            await setAppStoreInstance(destination);
         }
-        await mkdir(path.join(stage, assetDirectory), { recursive: true });
-        const cssData = await readFile(path.join(repoRoot, 'scripts/apple/edge-to-edge.css'));
-        await writeFile(path.join(stage, assetDirectory, 'edge-to-edge.css'), cssData);
 
         const fontConfig = JSON.parse(await readFile(path.join(stage, 'fonts/config.json'), 'utf8'));
         if (fontConfig == null || typeof fontConfig !== 'object') throw new Error('Invalid host font manifest');

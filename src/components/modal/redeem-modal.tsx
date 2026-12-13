@@ -229,12 +229,18 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                     overflow: 'auto',
                 },
                 header: {
-                    padding: isMobile ? 'max(16px, env(safe-area-inset-top)) 16px 16px' : '24px 28px 20px',
+                    padding: isMobile
+                        ? 'max(16px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 16px max(16px, env(safe-area-inset-left))'
+                        : '24px 28px 20px',
                     background: guideColors.surface,
                     alignItems: 'flex-start',
                 },
                 title: { flex: 1 },
-                body: { padding: isMobile ? '0 16px max(24px, env(safe-area-inset-bottom))' : '0 28px 24px' },
+                body: {
+                    padding: isMobile
+                        ? '0 max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left))'
+                        : '0 28px 24px',
+                },
                 close: {
                     marginTop: 1,
                     color: guideColors.muted,

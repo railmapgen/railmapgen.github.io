@@ -1,4 +1,4 @@
-//! Thin FFI wrappers over `scripts/apple/AppleNative.swift` for iOS UIKit & CoreText.
+//! Thin FFI wrappers over `tauri/gen/apple/Sources/railmapgen/AppleNative.swift` for iOS UIKit & CoreText.
 
 use std::{
     ffi::{c_char, c_void, CStr, CString},

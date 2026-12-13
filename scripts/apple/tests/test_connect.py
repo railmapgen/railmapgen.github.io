@@ -162,7 +162,7 @@ class ConnectTests(unittest.TestCase):
         for component in ("", *connect.CHILDREN):
             resource = app / "assets/ui" / component
             resource.mkdir(parents=True, exist_ok=True)
-            (resource / "index.html").write_text("<html>rmt-native-edge-to-edge</html>")
+            (resource / "index.html").write_text("<html></html>")
             (resource / "info.json").write_text(json.dumps({"instance": "AppStore"}))
         self.write_ipa(tauri, app)
         return tauri, app

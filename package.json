@@ -55,7 +55,7 @@
         "preview": "vite preview --host",
         "fonts:build": "python3 scripts/build-fonts.py",
         "fonts:check": "node scripts/check-public-fonts.mjs && python3 -B scripts/test-fonts.py && python3 scripts/build-fonts.py --check",
-        "apple:generate": "node scripts/apple/apple.mjs generate",
+        "apple:resources": "node scripts/apple/apple.mjs resources",
         "apple:open": "node scripts/apple/apple.mjs open",
         "apple:test": "node --test scripts/apple/*.node-test.mjs",
         "tauri": "node scripts/apple/apple.mjs tauri"

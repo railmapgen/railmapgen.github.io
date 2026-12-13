@@ -1,6 +1,6 @@
-# Apple Development (iOS & macOS)
+# Apple Development (iOS)
 
-This repository generates standalone Xcode projects for iOS (16.0+) and local macOS development with offline-bundled Rail Map Toolkit applications.
+The iOS (16.0+) Xcode project lives directly in `tauri/gen/apple/railmapgen.xcodeproj` alongside its Swift and Objective-C++ sources.
 
 ## Prerequisites
 
@@ -10,32 +10,29 @@ This repository generates standalone Xcode projects for iOS (16.0+) and local ma
   ```bash
   rustup target add aarch64-apple-ios aarch64-apple-ios-sim
   ```
-- XcodeGen (`brew install xcodegen`)
 
-## Generate & Open Xcode Workspace
+## Prepare Resources & Open Xcode
 
 ```bash
 npm ci
-npm run apple:generate
+npm run apple:resources
 npm run apple:open
 ```
 
-Options for `npm run apple:generate -- ...`:
-- `--ios-only`: skip generating the macOS aggregate project
-- `--ci`: CI mode (requires only `aarch64-apple-ios` and remaps workspace paths)
+Options for `npm run apple:resources -- ...`:
 - `--refresh-assets`: re-clone cached `gh-pages` bundles of the 8 child applications
-- `--channel stable|TestFlight`: set `RMT_APPLE_CHANNEL`
-- `--build-number NUMBER`: set iOS `CFBundleVersion` (1–3 dot-separated integers, starting with a positive integer)
+- `--offline`: reuse the existing cache without accessing the network
+- `--skip-host-build`: reuse an existing `dist/` host build
 
 ## Offline Resources
 
-`scripts/apple/resources.mjs` builds the local host app (`npm run build`), downloads the `gh-pages` branch of each child application (`rmg`, `rmg-palette`, `rmg-templates`, `rmp`, `rmp-gallery`, `rmp-designer`, `rma`, `rsg`) into `tauri/.build/apple-cache/repos/`, rewrites child `env(safe-area-inset-*)` literals to host-managed CSS variables, injects `edge-to-edge.css`, sets `instance: "AppStore"` in each `info.json`, and stages the result into `tauri/ui/`.
+`scripts/apple/resources.mjs` builds the local host app (`npm run build`), downloads the `gh-pages` branch of each child application (`rmg`, `rmg-palette`, `rmg-templates`, `rmp`, `rmp-gallery`, `rmp-designer`, `rma`, `rsg`) into `tauri/.build/apple-cache/repos/`, sets `instance: "AppStore"` in each `info.json`, validates font manifests, and stages the result into `tauri/ui/`.
 
-During iOS builds, `scripts/apple/build.mjs` copies `tauri/ui/` into `.app/assets/ui` and merges `tauri/fonts/` + `tauri/ui/rmp/fonts/` into `.app/assets/fonts` for native `resvg` PNG exports.
+During iOS builds, `scripts/apple/build.mjs` compiles the Rust static library (`libapp.a`) and copies `tauri/ui/` into `.app/assets/ui` and `tauri/fonts/` + `tauri/ui/rmp/fonts/` into `.app/assets/fonts` for native `resvg` PNG exports.
 
 ## App Store Connect Upload Workflow
 
-`.github/workflows/upload-ios.yml` runs native checks on `macos-26` for pull requests and pushes to `main`. Manual `workflow_dispatch` (or the monthly schedule on `main`) supports three `release_mode` values:
+`.github/workflows/upload-ios.yml` runs native checks and an unsigned `xcodebuild` on `macos-26` for pull requests and pushes to `main`. Manual `workflow_dispatch` (or the monthly schedule on `main`) supports three `release_mode` values:
 - `publish`: upload IPA, poll build processing, update localized release notes from `scripts/apple/release-notes.json`, and submit for App Review with `AFTER_APPROVAL` automatic release (main branch only).
 - `appstore-upload`: upload signed IPA without submitting for App Review (main branch only).
 - `internal`: upload signed IPA for TestFlight internal testing only.

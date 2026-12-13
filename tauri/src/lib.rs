@@ -6,16 +6,13 @@ mod apple_export;
 mod apple_export_files;
 #[cfg(target_os = "ios")]
 mod apple_ios;
-#[cfg(any(
-    target_os = "ios",
-    all(target_os = "macos", feature = "apple-bundle-assets")
-))]
+#[cfg(target_os = "ios")]
 mod ios_assets;
 mod resvg;
 mod svg_transform;
-#[cfg(all(desktop, not(feature = "apple-bundle-assets")))]
+#[cfg(desktop)]
 mod updater;
-#[cfg(all(desktop, not(feature = "apple-bundle-assets")))]
+#[cfg(desktop)]
 mod updater_download;
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -39,7 +36,7 @@ pub fn run() {
             apple_browser::open_url,
         ]);
 
-    #[cfg(all(desktop, not(feature = "apple-bundle-assets")))]
+    #[cfg(desktop)]
     let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
 
     #[cfg(any(target_os = "ios", target_os = "macos"))]
@@ -49,10 +46,7 @@ pub fn run() {
     let builder = builder.plugin(apple_browser::init());
 
     let context = tauri::generate_context!();
-    #[cfg(any(
-        target_os = "ios",
-        all(target_os = "macos", feature = "apple-bundle-assets")
-    ))]
+    #[cfg(target_os = "ios")]
     let context = {
         let mut context = context;
         context.set_assets(Box::new(ios_assets::BundleAssets::default()));
@@ -60,20 +54,14 @@ pub fn run() {
     };
 
     let builder = builder.setup(|app| {
-        #[cfg(any(
-            target_os = "ios",
-            all(target_os = "macos", feature = "apple-bundle-assets")
-        ))]
+        #[cfg(target_os = "ios")]
         {
             let window =
                 tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
                     .build()?;
-            #[cfg(target_os = "ios")]
             apple_ios::configure_viewport(&window)?;
-            #[cfg(not(target_os = "ios"))]
-            let _ = window;
         }
-        #[cfg(all(desktop, not(feature = "apple-bundle-assets")))]
+        #[cfg(desktop)]
         updater::spawn_check(app.handle().clone());
         Ok(())
     });

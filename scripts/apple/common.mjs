@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -8,16 +8,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 export const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
 export const tauriRoot = path.join(repoRoot, 'tauri');
 export const appleRoot = path.join(tauriRoot, 'gen/apple');
-export const buildRoot = path.join(tauriRoot, '.build/xcode');
-export const workspace = path.join(tauriRoot, 'gen/xcode/RailMapToolkit.xcworkspace');
+export const iosProject = path.join(appleRoot, 'railmapgen.xcodeproj');
 export const cli = path.join(repoRoot, 'node_modules/@tauri-apps/cli/tauri.js');
 
 export const readJson = file => JSON.parse(readFileSync(file, 'utf8'));
-
-export function writeJson(file, value) {
-    mkdirSync(path.dirname(file), { recursive: true });
-    writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
-}
 
 export function run(command, args = [], options = {}) {
     const result = spawnSync(command, args, { cwd: repoRoot, stdio: 'inherit', ...options });
@@ -33,9 +27,6 @@ export const capture = (command, args = [], options = {}) =>
     run(command, args, { stdio: 'pipe', encoding: 'utf8', ...options });
 
 export const shellQuote = value => "'" + String(value).replaceAll("'", "'\\''") + "'";
-
-export const xmlEscape = value =>
-    String(value).replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
 
 export function configuration(value) {
     if (value?.toLowerCase() === 'debug') return 'Debug';
@@ -70,12 +61,6 @@ export function iosTriple(platform, arch) {
     const triple = triples[`${platform}/${arch}`];
     if (!triple) throw new Error(`Unsupported iOS SDK/architecture: ${platform}/${arch}.`);
     return triple;
-}
-
-export function hostTriple(arch = process.arch) {
-    if (['arm64', 'aarch64'].includes(arch)) return 'aarch64-apple-darwin';
-    if (['x64', 'x86_64'].includes(arch)) return 'x86_64-apple-darwin';
-    throw new Error(`Unsupported macOS architecture: ${arch}.`);
 }
 
 function isAlive(pid) {

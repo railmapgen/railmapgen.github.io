@@ -9,11 +9,11 @@
 
 ## Apple Development
 
-Native iOS and macOS Xcode projects are generated locally from this repository:
+The native iOS Xcode project is checked into `tauri/gen/apple/railmapgen.xcodeproj`:
 
 ```bash
 npm ci
-npm run apple:generate
+npm run apple:resources
 npm run apple:open
 ```
 

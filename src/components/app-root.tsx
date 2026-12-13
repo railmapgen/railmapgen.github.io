@@ -1,5 +1,5 @@
 import classes from './app-root.module.css';
-import { useEffect, useLayoutEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import Workspace from './workspace/workspace';
 import { MdMenu } from 'react-icons/md';
 import { toggleMenu } from '../redux/app/app-slice';
@@ -8,7 +8,6 @@ import { useRootDispatch, useRootSelector } from '../redux';
 import NavMenu from './menu/nav-menu';
 import rmgRuntime from '@railmapgen/rmg-runtime';
 import { Events } from '../util/constants';
-import { installNativeSafeAreaBridge } from '../util/native-safe-area';
 import CookiesModal from './modal/cookies-modal';
 import { BrowserRouter } from 'react-router-dom';
 import MultiInstanceModal from './modal/multi-instance-modal';
@@ -31,8 +30,6 @@ export default function AppRoot() {
         }
     }, []);
 
-    useLayoutEffect(() => installNativeSafeAreaBridge(), []);
-
     const handleToggle = () => {
         rmgRuntime.toggleNavMenu(!isShowMenu);
         dispatch(toggleMenu());
@@ -44,7 +41,6 @@ export default function AppRoot() {
             <RMWindow className={clsx(classes.root, isShowMenu && 'show-menu')}>
                 <ActionIcon
                     className={classes.burger}
-                    data-rmt-menu-button=""
                     variant={isShowMenu ? 'subtle' : 'filled'}
                     color={isShowMenu ? 'gray' : undefined}
                     aria-label={t('Toggle menu')}
