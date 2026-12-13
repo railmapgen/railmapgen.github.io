@@ -11,6 +11,7 @@
 		A10000010000000000000002 /* SceneDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000002 /* SceneDelegate.mm */; };
 		A10000010000000000000003 /* WebViewRecovery.mm in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000003 /* WebViewRecovery.mm */; };
 		A10000010000000000000004 /* AppleNative.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000004 /* AppleNative.swift */; };
+		A10000010000000000000005 /* Subscriptions.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000005 /* Subscriptions.swift */; };
 		A10000010000000000000010 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000010 /* Assets.xcassets */; };
 		A10000010000000000000011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000011 /* PrivacyInfo.xcprivacy */; };
 		A10000010000000000000021 /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000021 /* AudioToolbox.framework */; };
@@ -28,6 +29,7 @@
 		A1000001000000000000002D /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000001000000000000002D /* UIKit.framework */; };
 		A1000001000000000000002E /* VideoToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000001000000000000002E /* VideoToolbox.framework */; };
 		A1000001000000000000002F /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000001000000000000002F /* WebKit.framework */; };
+		A10000010000000000000030 /* StoreKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000030 /* StoreKit.framework */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -36,6 +38,7 @@
 		A20000010000000000000002 /* SceneDelegate.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = SceneDelegate.mm; sourceTree = "<group>"; };
 		A20000010000000000000003 /* WebViewRecovery.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebViewRecovery.mm; sourceTree = "<group>"; };
 		A20000010000000000000004 /* AppleNative.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleNative.swift; sourceTree = "<group>"; };
+		A20000010000000000000005 /* Subscriptions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Subscriptions.swift; sourceTree = "<group>"; };
 		A20000010000000000000006 /* WebViewRecovery.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebViewRecovery.h; sourceTree = "<group>"; };
 		A20000010000000000000010 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A20000010000000000000011 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
@@ -56,6 +59,7 @@
 		A2000001000000000000002D /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
 		A2000001000000000000002E /* VideoToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = VideoToolbox.framework; path = System/Library/Frameworks/VideoToolbox.framework; sourceTree = SDKROOT; };
 		A2000001000000000000002F /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+		A20000010000000000000030 /* StoreKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = StoreKit.framework; path = System/Library/Frameworks/StoreKit.framework; sourceTree = SDKROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -78,6 +82,7 @@
 				A1000001000000000000002D /* UIKit.framework in Frameworks */,
 				A1000001000000000000002E /* VideoToolbox.framework in Frameworks */,
 				A1000001000000000000002F /* WebKit.framework in Frameworks */,
+				A10000010000000000000030 /* StoreKit.framework in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -109,6 +114,7 @@
 				A20000010000000000000004 /* AppleNative.swift */,
 				A20000010000000000000001 /* main.mm */,
 				A20000010000000000000002 /* SceneDelegate.mm */,
+				A20000010000000000000005 /* Subscriptions.swift */,
 				A20000010000000000000006 /* WebViewRecovery.h */,
 				A20000010000000000000003 /* WebViewRecovery.mm */,
 			);
@@ -143,6 +149,7 @@
 				A2000001000000000000002D /* UIKit.framework */,
 				A2000001000000000000002E /* VideoToolbox.framework */,
 				A2000001000000000000002F /* WebKit.framework */,
+				A20000010000000000000030 /* StoreKit.framework */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -264,6 +271,7 @@
 				A10000010000000000000002 /* SceneDelegate.mm in Sources */,
 				A10000010000000000000003 /* WebViewRecovery.mm in Sources */,
 				A10000010000000000000004 /* AppleNative.swift in Sources */,
+				A10000010000000000000005 /* Subscriptions.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
