@@ -28,7 +28,7 @@
    }
    ```
 
-   Multi-weight/style family (e.g. `Arimo`, `Noto Sans CJK SC`):
+   Multi-weight/style family (e.g. `Inter`, `Noto Sans CJK SC`):
    ```json
    {
        "Font Family Name": {
@@ -64,7 +64,7 @@ Generation is separate from the normal website build; committed `.woff2` assets 
 
 ## Partitioning & Legacy Fonts
 
-- Western fonts (`split: false`, e.g. `Arimo`, `Vegur-Bold`, `Vegur-Regular`) are emitted as a single WOFF2 face without `unicodeRange`.
+- Western fonts (`split: false`, e.g. `Inter`, `Vegur-Bold`, `Vegur-Regular`) are emitted as a single WOFF2 face without `unicodeRange`.
 - CJK fonts (`split: true`, e.g. `Noto Sans CJK SC`, `Taipei Sans TC Beta`) use the same basic-Han boundaries as the legacy MTR fonts: `U+4E00–4FFF`, then 2,048-codepoint windows through `U+9FFF`. BMP radicals, Extension A, and compatibility ideographs use aligned 2,048-codepoint windows; sparse supplementary-plane Han characters (`U+20000+`) are grouped into a single `ext` shard with a compact min–max `unicodeRange`. Non-Han characters form `core`, with Hangul in `hangul`.
 - Variation selectors are retained in the relevant shard's format-14 cmap without repeating them across manifest `unicodeRange` entries. OpenType shaping features, glyph closure, hinting, names, and license metadata are preserved.
 - Legacy `GenYoMinTW-SB` `.woff2` shards and its `config.json` entry are kept untouched for backwards compatibility, while its original `GenYoMin-TW-SB.ttf` now lives in `tauri/fonts/`.

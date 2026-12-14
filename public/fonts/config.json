@@ -483,13 +483,13 @@
             ]
         ]
     },
-    "Arimo": {
-        "displayName": "Arimo",
-        "url": "https://github.com/googlefonts/arimo",
+    "Inter": {
+        "displayName": "Inter",
+        "url": "https://github.com/rsms/inter",
         "configs": [
             [
                 {
-                    "source": "url('/fonts/Arimo-Regular.woff2')",
+                    "source": "url('/fonts/Inter-Regular.woff2')",
                     "descriptors": {
                         "display": "swap",
                         "weight": "400",
@@ -497,7 +497,7 @@
                     }
                 },
                 {
-                    "source": "url('/fonts/Arimo-Bold.woff2')",
+                    "source": "url('/fonts/Inter-Bold.woff2')",
                     "descriptors": {
                         "display": "swap",
                         "weight": "700",
@@ -505,7 +505,7 @@
                     }
                 },
                 {
-                    "source": "url('/fonts/Arimo-Italic.woff2')",
+                    "source": "url('/fonts/Inter-Italic.woff2')",
                     "descriptors": {
                         "display": "swap",
                         "weight": "400",
@@ -513,7 +513,7 @@
                     }
                 },
                 {
-                    "source": "url('/fonts/Arimo-BoldItalic.woff2')",
+                    "source": "url('/fonts/Inter-BoldItalic.woff2')",
                     "descriptors": {
                         "display": "swap",
                         "weight": "700",
