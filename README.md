@@ -14,7 +14,7 @@ The native iOS Xcode project is checked into `tauri/gen/apple/railmapgen.xcodepr
 ```bash
 npm ci
 npm run apple:resources
-npm run apple:open
+npm run tauri -- ios build --debug --open
 ```
 
 See [docs/apple-development.md](docs/apple-development.md) for prerequisites, offline resources, and App Store Connect uploads.

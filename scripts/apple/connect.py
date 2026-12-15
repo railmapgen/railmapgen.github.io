@@ -19,7 +19,7 @@ from uuid import UUID
 
 
 BUNDLE_ID = "org.railmapgen"
-CHILDREN = ("rmg", "rmg-palette", "rmg-templates", "rmp", "rmp-gallery", "rmp-designer", "rma", "rsg")
+APPS_MANIFEST_PATH = Path(__file__).resolve().parents[2] / "tauri/scripts/apps.json"
 RELEASE_MODES = {"publish", "appstore-upload", "internal"}
 ASC_API_HOST = "api.appstoreconnect.apple.com"
 ASC_API_BASE = f"https://{ASC_API_HOST}/v1"
@@ -63,6 +63,19 @@ class ConnectError(Exception):
 def check(condition, message):
     if not condition:
         raise ConnectError(message)
+
+
+def load_child_applications(manifest_path=APPS_MANIFEST_PATH):
+    data = json.loads(Path(manifest_path).read_text(encoding="utf-8"))
+    children = data.get("children")
+    check(
+        isinstance(children, list) and bool(children) and all(isinstance(name, str) and name for name in children),
+        "Invalid tauri/scripts/apps.json format.",
+    )
+    return tuple(children)
+
+
+CHILDREN = load_child_applications()
 
 
 def required(environment, name):
@@ -309,50 +322,26 @@ def make_client(environment):
     return ConnectClient(key_path, key_id, issuer_id, secrets=secrets)
 
 
-def load_release_notes_config(config_path=None):
-    path = Path(config_path) if config_path else Path(__file__).resolve().with_name("release-notes.json")
-    data = json.loads(path.read_text(encoding="utf-8"))
-    check(isinstance(data, dict) and "locales" in data and "components" in data, "Invalid release-notes.json format.")
-    return data
-
-
-def resolve_locale_key(locale, available_locales):
-    normalized = (locale or "").strip()
-    if normalized in available_locales:
-        return normalized
-    lower = normalized.lower()
-    if lower.startswith("zh-hans") or lower in {"zh-cn", "zh-sg"}:
-        return "zh-Hans" if "zh-Hans" in available_locales else "en"
-    if lower.startswith("zh-hant") or lower in {"zh-tw", "zh-hk", "zh-mo"}:
-        return "zh-Hant" if "zh-Hant" in available_locales else "en"
-    prefix = lower.split("-", 1)[0]
-    for candidate in available_locales:
-        if candidate.lower() == prefix:
-            return candidate
-    return "en"
-
-
-def render_release_notes(locale, manifest, config=None):
-    config = config or load_release_notes_config()
-    locales = config["locales"]
-    components = config["components"]
-    template = locales[resolve_locale_key(locale, locales)]
-    app_version = manifest.get("appVersion")
-    check(isinstance(app_version, str) and bool(app_version.strip()), "Manifest is missing appVersion.")
-    lines = [
-        template["summary"].strip(),
-        "",
-        template["versionsHeading"].strip(),
-        f"- {template['hostLabel']}: {app_version.strip()}",
-    ]
+def render_release_notes(manifest):
+    host = manifest.get("host") or {}
+    host_component = host.get("component") or "railmapgen.github.io"
+    host_version = host.get("version") or manifest.get("appVersion") or ""
+    check(isinstance(host_version, str) and bool(host_version.strip()), "Manifest is missing host version.")
     sources = manifest.get("sources")
     check(isinstance(sources, list) and bool(sources), "Manifest is missing bundled application sources.")
+    lines = [
+        "This application bundles all necessary resources into a single app, providing a seamless and self-contained experience whether you're offline or behind restrictive networks.",
+        "",
+        "Beyond fundamental access, it unlocks extra features, including enhanced large image rendering capabilities leveraging native architecture support for improved performance. Please note that some advanced features may require a subscription to access.",
+        "",
+        "This is built and published automatically. Component versions:",
+        f"- {host_component}: {host_version.strip()}",
+    ]
     for source in sources:
         component = source.get("component", "")
         version = source.get("version", "")
         check(bool(component) and bool(version), "Invalid bundled application entry in manifest.")
-        label = components.get(component, component)
-        lines.append(f"- {label}: {version}")
+        lines.append(f"- {component}: {version}")
     rendered = "\n".join(lines)
     check(len(rendered) <= WHATS_NEW_MAX_LENGTH, "Rendered release notes exceed App Store Connect length limit.")
     return rendered
@@ -611,7 +600,6 @@ def submit(
     version = json.loads((tauri_root.parent / "package.json").read_text(encoding="utf-8"))["version"]
     build_number = validate_build_number(required(environment, "RMT_APPLE_BUILD_NUMBER"))
     manifest = json.loads((tauri_root / ".build/artifacts/ui-sources.json").read_text(encoding="utf-8"))
-    notes_config = load_release_notes_config()
     client = client or make_client(environment)
 
     app_id = find_app_id(client)
@@ -638,6 +626,7 @@ def submit(
 
     updated_locales = []
     if has_released_version:
+        whats_new = render_release_notes(manifest)
         localizations = list_all(
             client,
             f"/appStoreVersions/{version_id}/appStoreVersionLocalizations",
@@ -646,7 +635,6 @@ def submit(
         check(bool(localizations), "App Store version has no localizations to update.")
         for loc in localizations:
             locale = loc.get("attributes", {}).get("locale", "en-US")
-            whats_new = render_release_notes(locale, manifest, config=notes_config)
             client.request(
                 "PATCH",
                 f"/appStoreVersionLocalizations/{loc['id']}",

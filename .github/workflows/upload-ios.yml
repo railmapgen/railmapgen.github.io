@@ -132,21 +132,13 @@ jobs:
               run: |
                   TAURI_CONFIG='{"build":{"frontendDist":[]},"bundle":{"resources":[]}}' \
                     cargo test --locked --lib resvg::tests
-            - name: Build unsigned iOS target with Xcode (Swift, Objective-C++, and Rust)
+            - name: Build unsigned iOS archive with Tauri (Swift, Objective-C++, and Rust)
               run: |
                   set -o pipefail
-                  RMT_SKIP_RESOURCE_PREPARE=1 RMT_SKIP_IOS_RESOURCES=1 \
-                    xcodebuild build \
-                      -project tauri/gen/apple/railmapgen.xcodeproj \
-                      -scheme railmapgen_iOS \
-                      -configuration debug \
-                      -sdk iphoneos \
-                      -arch arm64 \
-                      CODE_SIGNING_ALLOWED=NO \
-                      CODE_SIGNING_REQUIRED=NO \
-                      CODE_SIGN_IDENTITY="" \
-                      2>&1 | tee tauri/.build/logs/xcodebuild-check.log
-                  git diff --exit-code -- tauri/Cargo.lock tauri/gen/apple/railmapgen.xcodeproj/project.pbxproj
+                  RMT_SKIP_IOS_RESOURCES=1 \
+                    npm run tauri -- ios build --debug --ci --no-sign --archive-only -- --locked \
+                      2>&1 | tee tauri/.build/logs/tauri-ios-check.log
+                  git diff --exit-code -- tauri/Cargo.lock
 
     upload:
         name: Build, verify, upload, and optionally publish iOS IPA
@@ -255,7 +247,6 @@ jobs:
                   APPLE_DEVELOPMENT_TEAM: ${{ secrets.APPLE_DEVELOPMENT_TEAM }}
                   APPLE_API_KEY: ${{ secrets.APP_STORE_CONNECT_API_KEY_ID }}
                   APPLE_API_ISSUER: ${{ secrets.APP_STORE_CONNECT_API_ISSUER_ID }}
-                  RMT_SKIP_RESOURCE_PREPARE: '1'
               run: |
                   set -o pipefail
                   export APPLE_API_KEY_PATH="$RMT_CONNECT_API_KEY_PATH"
@@ -281,8 +272,8 @@ jobs:
                     }
                   }))')
                   npm run tauri -- ios build --ci --export-method app-store-connect \
-                    --config "$rmt_ios_config" 2>&1 | tee .build/logs/build.log
-                  git diff --exit-code -- Cargo.lock gen/apple/railmapgen.xcodeproj/project.pbxproj
+                    --config "$rmt_ios_config" -- --locked 2>&1 | tee .build/logs/build.log
+                  git diff --exit-code -- Cargo.lock
             - name: Verify signed device IPA
               if: steps.preflight.outputs.should_proceed == 'true'
               working-directory: tauri
@@ -324,6 +315,7 @@ jobs:
                   import pathlib
 
                   manifest = json.loads(pathlib.Path('tauri/.build/artifacts/ui-sources.json').read_text())
+                  app_version = json.loads(pathlib.Path('package.json').read_text())['version']
                   submission_path = pathlib.Path('tauri/.build/artifacts/asc-submission.json')
                   submission = json.loads(submission_path.read_text()) if submission_path.is_file() else None
                   mode = os.environ['RMT_RELEASE_MODE']
@@ -340,15 +332,14 @@ jobs:
                       heading,
                       '',
                       f"- Release mode: `{mode}`",
-                      f"- Version: `{manifest['appVersion']} ({os.environ['RMT_APPLE_BUILD_NUMBER']})`",
-                      f"- Source commit: `{manifest['host']['commit']}`",
+                      f"- Version: `{app_version} ({os.environ['RMT_APPLE_BUILD_NUMBER']})`",
                       '',
                       note,
                       '',
                       '| Bundled application | Version | Commit |',
                       '| --- | --- | --- |',
                   ]
-                  for source in manifest['sources']:
+                  for source in [manifest['host'], *manifest['sources']]:
                       lines.append(f"| {source['component']} | {source['version']} | `{source['commit']}` |")
                   with open(os.environ['GITHUB_STEP_SUMMARY'], 'a') as summary:
                       summary.write('\n'.join(lines) + '\n')

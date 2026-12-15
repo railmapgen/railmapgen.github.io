@@ -162,7 +162,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = A80000010000000000000002 /* Build configuration list for PBXNativeTarget "railmapgen_iOS" */;
 			buildPhases = (
-				A40000010000000000000001 /* Build Rust library */,
+				A40000010000000000000001 /* Build Rust Code */,
 				A40000010000000000000002 /* Sources */,
 				A40000010000000000000003 /* Frameworks */,
 				A40000010000000000000004 /* Resources */,
@@ -221,7 +221,7 @@
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
-		A40000010000000000000001 /* Build Rust library */ = {
+		A40000010000000000000001 /* Build Rust Code */ = {
 			isa = PBXShellScriptBuildPhase;
 			alwaysOutOfDate = 1;
 			buildActionMask = 2147483647;
@@ -229,12 +229,14 @@
 			);
 			inputPaths = (
 			);
-			name = "Build Rust library";
+			name = "Build Rust Code";
 			outputPaths = (
+				"$(SRCROOT)/Externals/x86_64/$(CONFIGURATION)/libapp.a",
+				"$(SRCROOT)/Externals/arm64/$(CONFIGURATION)/libapp.a",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\nexport PATH=\"$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\nif ! command -v node >/dev/null 2>&1; then\n  for candidate in \"$HOME\"/.nvm/versions/node/*/bin \"$HOME/.volta/bin\" \"$HOME/.fnm/current/bin\" \"$HOME/.asdf/shims\"; do\n    if [ -x \"$candidate/node\" ]; then\n      export PATH=\"$candidate:$PATH\"\n      break\n    fi\n  done\nfi\nrmt_repository=$(CDPATH= cd -- \"$SRCROOT/../../..\" && pwd)\nexec node \"$rmt_repository/scripts/apple/apple.mjs\" build ios\n";
+			shellScript = "set -eu\nexport PATH=\"$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\nif ! command -v node >/dev/null 2>&1; then\n  for candidate in \"$HOME\"/.nvm/versions/node/*/bin \"$HOME/.volta/bin\" \"$HOME/.fnm/current/bin\" \"$HOME/.asdf/shims\"; do\n    if [ -x \"$candidate/node\" ]; then\n      export PATH=\"$candidate:$PATH\"\n      break\n    fi\n  done\nfi\nrmt_repository=$(CDPATH= cd -- \"$SRCROOT/../../..\" && pwd)\nforce_color_arg=\"\"\nif [ \"${FORCE_COLOR:-}\" = \"--force-color\" ]; then\n  force_color_arg=\"--force-color\"\nfi\nexec node \"$rmt_repository/node_modules/@tauri-apps/cli/tauri.js\" ios xcode-script -v --platform \"${PLATFORM_DISPLAY_NAME:?}\" --sdk-root \"${SDKROOT:?}\" --framework-search-paths \"${FRAMEWORK_SEARCH_PATHS:-}\" --header-search-paths \"${HEADER_SEARCH_PATHS:-}\" --gcc-preprocessor-definitions \"${GCC_PREPROCESSOR_DEFINITIONS:-}\" --configuration \"${CONFIGURATION:?}\" $force_color_arg ${ARCHS:?}\n";
 		};
 		A40000010000000000000005 /* Synchronize offline applications */ = {
 			isa = PBXShellScriptBuildPhase;
@@ -249,7 +251,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\nif [ \"${RMT_SKIP_IOS_RESOURCES:-0}\" = \"1\" ]; then\n  exit 0\nfi\nexport PATH=\"$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\nif ! command -v node >/dev/null 2>&1; then\n  for candidate in \"$HOME\"/.nvm/versions/node/*/bin \"$HOME/.volta/bin\" \"$HOME/.fnm/current/bin\" \"$HOME/.asdf/shims\"; do\n    if [ -x \"$candidate/node\" ]; then\n      export PATH=\"$candidate:$PATH\"\n      break\n    fi\n  done\nfi\nrmt_repository=$(CDPATH= cd -- \"$SRCROOT/../../..\" && pwd)\nexec node \"$rmt_repository/scripts/apple/apple.mjs\" build ios-resources\n";
+			shellScript = "set -eu\nif [ \"${RMT_SKIP_IOS_RESOURCES:-0}\" = \"1\" ]; then\n  exit 0\nfi\nexport PATH=\"$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\nif ! command -v node >/dev/null 2>&1; then\n  for candidate in \"$HOME\"/.nvm/versions/node/*/bin \"$HOME/.volta/bin\" \"$HOME/.fnm/current/bin\" \"$HOME/.asdf/shims\"; do\n    if [ -x \"$candidate/node\" ]; then\n      export PATH=\"$candidate:$PATH\"\n      break\n    fi\n  done\nfi\nrmt_repository=$(CDPATH= cd -- \"$SRCROOT/../../..\" && pwd)\nexec node \"$rmt_repository/tauri/scripts/sync-ios-assets.mjs\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 
@@ -321,7 +323,6 @@
 				ENABLE_BITCODE = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
-				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = railmapgen_iOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -333,13 +334,13 @@
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
 				);
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = (
-					"$(PROJECT_DIR)/Externals/$(PLATFORM_NAME)/arm64/$(CONFIGURATION)",
+					"$(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION)",
 					"$(inherited)",
 					"$(SDKROOT)/usr/lib/swift",
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
 				);
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = (
-					"$(PROJECT_DIR)/Externals/$(PLATFORM_NAME)/x86_64/$(CONFIGURATION)",
+					"$(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION)",
 					"$(inherited)",
 					"$(SDKROOT)/usr/lib/swift",
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
@@ -373,7 +374,6 @@
 				ENABLE_BITCODE = NO;
 				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
-				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = railmapgen_iOS/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -385,13 +385,13 @@
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
 				);
 				"LIBRARY_SEARCH_PATHS[arch=arm64]" = (
-					"$(PROJECT_DIR)/Externals/$(PLATFORM_NAME)/arm64/$(CONFIGURATION)",
+					"$(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION)",
 					"$(inherited)",
 					"$(SDKROOT)/usr/lib/swift",
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
 				);
 				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = (
-					"$(PROJECT_DIR)/Externals/$(PLATFORM_NAME)/x86_64/$(CONFIGURATION)",
+					"$(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION)",
 					"$(inherited)",
 					"$(SDKROOT)/usr/lib/swift",
 					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",

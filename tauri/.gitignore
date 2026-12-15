@@ -7,9 +7,9 @@
 /.build/
 
 # Generated iOS build outputs, signing files, and user Xcode state
+/gen/apple/assets/
 /gen/apple/Externals/
 /gen/apple/build/
-/gen/apple/ExportOptions.plist
 /gen/apple/**/*.xcuserdata/
 /gen/schemas/iOS-schema.json
 /gen/schemas/mobile-schema.json

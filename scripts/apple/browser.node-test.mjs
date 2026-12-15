@@ -2,8 +2,10 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import { JSDOM } from 'jsdom';
-import { tauriRoot } from './common.mjs';
+
+const tauriRoot = fileURLToPath(new URL('../../tauri', import.meta.url));
 
 const exportScript = readFileSync(path.join(tauriRoot, 'src/apple-export.js'), 'utf8');
 const browserScript = readFileSync(path.join(tauriRoot, 'src/apple-browser.js'), 'utf8');

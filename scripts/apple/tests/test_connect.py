@@ -286,36 +286,30 @@ class ConnectTests(unittest.TestCase):
         )
         self.assertEqual(verified.returncode, 0, verified.stderr.decode())
 
-    def test_render_release_notes_supports_all_locales_and_excludes_sensitive_metadata(self):
+    def test_children_loaded_from_shared_apps_manifest(self):
+        manifest = json.loads((Path(__file__).resolve().parents[3] / "tauri/scripts/apps.json").read_text())
+        self.assertEqual(connect.CHILDREN, tuple(manifest["children"]))
+
+    def test_render_release_notes_matches_github_release_and_excludes_commits(self):
         manifest = {
-            "appVersion": "3.2.50",
-            "host": {"commit": "abcdef1234567890abcdef1234567890abcdef12"},
+            "instance": "AppStore",
+            "host": {
+                "component": "railmapgen.github.io",
+                "version": "3.2.50",
+                "commit": "abcdef1234567890abcdef1234567890abcdef12",
+            },
             "sources": [
                 {"component": name, "version": f"1.{index}.0", "commit": "1111111111111111111111111111111111111111"}
                 for index, name in enumerate(connect.CHILDREN)
             ],
         }
-        zh_hans = connect.render_release_notes("zh-Hans", manifest)
-        self.assertIn("铁路线路图工具箱: 3.2.50", zh_hans)
-        self.assertIn("- RMP: 1.3.0", zh_hans)
-        self.assertNotIn("abcdef123456", zh_hans)
-        self.assertNotIn("111111111111", zh_hans)
-
-        zh_hant = connect.render_release_notes("zh-TW", manifest)
-        self.assertIn("鐵路路線圖工具箱: 3.2.50", zh_hant)
-
-        en_us = connect.render_release_notes("en-US", manifest)
-        self.assertIn("Rail Map Toolkit: 3.2.50", en_us)
-        self.assertIn("- RMG Palette: 1.1.0", en_us)
-
-        ja = connect.render_release_notes("ja", manifest)
-        self.assertIn("収録アプリバージョン：", ja)
-
-        ko = connect.render_release_notes("ko", manifest)
-        self.assertIn("포함된 앱 버전:", ko)
-
-        fallback = connect.render_release_notes("fr-FR", manifest)
-        self.assertEqual(fallback, en_us)
+        notes = connect.render_release_notes(manifest)
+        self.assertIn("This application bundles all necessary resources", notes)
+        self.assertIn("- railmapgen.github.io: 3.2.50", notes)
+        self.assertIn("- rmp: 1.3.0", notes)
+        self.assertIn("- rmg-palette: 1.1.0", notes)
+        self.assertNotIn("abcdef123456", notes)
+        self.assertNotIn("111111111111", notes)
 
     def test_connect_client_sanitizes_errors_and_retries_transient_failures(self):
         attempts = {"count": 0}
@@ -403,8 +397,8 @@ class ConnectTests(unittest.TestCase):
         artifacts.mkdir(parents=True)
         (tauri.parent / "package.json").write_text(json.dumps({"version": "3.2.50"}))
         manifest = {
-            "appVersion": "3.2.50",
-            "host": {"commit": "a" * 40},
+            "instance": "AppStore",
+            "host": {"component": "railmapgen.github.io", "version": "3.2.50", "commit": "a" * 40},
             "sources": [{"component": name, "version": f"2.{i}.0", "commit": "b" * 40} for i, name in enumerate(connect.CHILDREN)],
         }
         (artifacts / "ui-sources.json").write_text(json.dumps(manifest))

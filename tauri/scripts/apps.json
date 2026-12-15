@@ -1,0 +1,13 @@
+{
+  "host": "railmapgen.github.io",
+  "children": [
+    "rmg",
+    "rmg-palette",
+    "rmg-templates",
+    "rmp",
+    "rmp-gallery",
+    "rmp-designer",
+    "rma",
+    "rsg"
+  ]
+}
