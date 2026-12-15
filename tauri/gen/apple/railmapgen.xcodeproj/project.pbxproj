@@ -251,7 +251,7 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "set -eu\nif [ \"${RMT_SKIP_IOS_RESOURCES:-0}\" = \"1\" ]; then\n  exit 0\nfi\nexport PATH=\"$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\nif ! command -v node >/dev/null 2>&1; then\n  for candidate in \"$HOME\"/.nvm/versions/node/*/bin \"$HOME/.volta/bin\" \"$HOME/.fnm/current/bin\" \"$HOME/.asdf/shims\"; do\n    if [ -x \"$candidate/node\" ]; then\n      export PATH=\"$candidate:$PATH\"\n      break\n    fi\n  done\nfi\nrmt_repository=$(CDPATH= cd -- \"$SRCROOT/../../..\" && pwd)\nexec node \"$rmt_repository/tauri/scripts/sync-ios-assets.mjs\"\n";
+			shellScript = "set -eu\nif [ \"${TAURI_RMT_SKIP_IOS_RESOURCES:-0}\" = \"1\" ]; then\n  exit 0\nfi\nexport PATH=\"$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\nif ! command -v node >/dev/null 2>&1; then\n  for candidate in \"$HOME\"/.nvm/versions/node/*/bin \"$HOME/.volta/bin\" \"$HOME/.fnm/current/bin\" \"$HOME/.asdf/shims\"; do\n    if [ -x \"$candidate/node\" ]; then\n      export PATH=\"$candidate:$PATH\"\n      break\n    fi\n  done\nfi\nrmt_repository=$(CDPATH= cd -- \"$SRCROOT/../../..\" && pwd)\nexec node \"$rmt_repository/tauri/scripts/sync-ios-assets.mjs\"\n";
 		};
 /* End PBXShellScriptBuildPhase section */
 

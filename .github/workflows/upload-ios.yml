@@ -135,7 +135,7 @@ jobs:
             - name: Build unsigned iOS archive with Tauri (Swift, Objective-C++, and Rust)
               run: |
                   set -o pipefail
-                  RMT_SKIP_IOS_RESOURCES=1 \
+                  TAURI_RMT_SKIP_IOS_RESOURCES=1 \
                     npm run tauri -- ios build --debug --ci --no-sign --archive-only -- --locked \
                       2>&1 | tee tauri/.build/logs/tauri-ios-check.log
                   git diff --exit-code -- tauri/Cargo.lock
@@ -251,17 +251,7 @@ jobs:
                   set -o pipefail
                   export APPLE_API_KEY_PATH="$RMT_CONNECT_API_KEY_PATH"
                   cp "$RMT_EXPORT_OPTIONS_PLIST" gen/apple/ExportOptions.plist
-                  app_version=$(node -p 'require("../package.json").version')
-                  cat > .build/ci.xcconfig <<EOF
-                  DEVELOPMENT_TEAM = $APPLE_DEVELOPMENT_TEAM
-                  MARKETING_VERSION = $app_version
-                  CURRENT_PROJECT_VERSION = $RMT_APPLE_BUILD_NUMBER
-                  RMT_APPLE_CHANNEL = $RMT_APPLE_CHANNEL
-                  OTHER_CFLAGS = \$(inherited) -ffile-prefix-map=$GITHUB_WORKSPACE=/src -fdebug-prefix-map=$GITHUB_WORKSPACE=/src -ffile-prefix-map=$HOME=/toolchain -fdebug-prefix-map=$HOME=/toolchain
-                  OTHER_CPLUSPLUSFLAGS = \$(inherited) -ffile-prefix-map=$GITHUB_WORKSPACE=/src -fdebug-prefix-map=$GITHUB_WORKSPACE=/src -ffile-prefix-map=$HOME=/toolchain -fdebug-prefix-map=$HOME=/toolchain
-                  OTHER_SWIFT_FLAGS = \$(inherited) -file-prefix-map $GITHUB_WORKSPACE=/src -file-prefix-map $HOME=/toolchain
-                  EOF
-                  export XCODE_XCCONFIG_FILE="$PWD/.build/ci.xcconfig"
+                  plutil -replace RMTAppleChannel -string "$RMT_APPLE_CHANNEL" gen/apple/railmapgen_iOS/Info.plist
                   rmt_ios_config=$(node -e 'console.log(JSON.stringify({
                     version: require("../package.json").version,
                     bundle: {

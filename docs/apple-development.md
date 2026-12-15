@@ -46,7 +46,7 @@ By default, `npm run apple:resources` (`node tauri/scripts/prepare-ui.mjs --inst
   ```
 - **Testing a local child application**: build the child application locally and copy its built output into `tauri/ui/<app>/` (ensuring its `info.json` has `"instance": "AppStore"`).
 
-During iOS builds, Xcode's `Build Rust Code` phase runs `tauri ios xcode-script` to produce `libapp.a`, and the `Synchronize offline applications` phase runs `tauri/scripts/sync-ios-assets.mjs` to copy `tauri/ui/` into `.app/assets/ui` and `tauri/fonts/` + `tauri/ui/rmp/fonts/` into `.app/assets/fonts` for native `resvg` PNG exports (skipped when `RMT_SKIP_IOS_RESOURCES=1`).
+During iOS builds, Xcode's `Build Rust Code` phase runs `tauri ios xcode-script` to produce `libapp.a`, and the `Synchronize offline applications` phase runs `tauri/scripts/sync-ios-assets.mjs` to copy `tauri/ui/` into `.app/assets/ui` and `tauri/fonts/` + `tauri/ui/rmp/fonts/` into `.app/assets/fonts` for native `resvg` PNG exports (skipped when `TAURI_RMT_SKIP_IOS_RESOURCES=1`).
 
 ## App Store Connect Upload Workflow
 
