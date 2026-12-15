@@ -33,7 +33,8 @@ tauri-plugin-updater = "2"
 # DO NOT REMOVE!!
 custom-protocol = [ "tauri/custom-protocol" ]
 
-# Required for mobile release
+# Omit "cdylib": iOS links app_lib statically into the Xcode target, which provides
+# the @_cdecl("RMT...") Swift symbols at final app link time.
 [lib]
 name = "app_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["staticlib", "rlib"]
