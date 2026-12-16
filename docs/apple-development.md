@@ -21,15 +21,7 @@ npm run tauri -- ios build --debug --open
 
 > **Important:** Do **not** open `tauri/gen/apple/railmapgen.xcodeproj` directly by double-clicking it or running bare `xcodebuild`. The `Build Rust Code` phase invokes Tauri's standard `tauri ios xcode-script`, which connects to the options server started by the Tauri CLI.
 >
-> Always launch Xcode through the Tauri CLI and keep that terminal running while building or debugging in Xcode:
-> - **Offline bundle mode** (loads `.app/assets/ui` with `custom-protocol` enabled):
->   ```bash
->   npm run tauri -- ios build --debug --open
->   ```
-> - **Live Vite dev server mode** (hot reload against the local frontend):
->   ```bash
->   npm run tauri -- ios dev --open
->   ```
+> Always launch Xcode through `npm run tauri -- ios build --debug --open` and keep that terminal running while building or debugging in Xcode (this builds with `custom-protocol` enabled and loads `.app/assets/ui`). To test local host changes, rebuild and sync the host into `tauri/ui/` first (`npm run build && npm run apple:resources -- --host-dir dist`).
 >
 > Note that `tauri ios build` may update `tauri/gen/apple/railmapgen_iOS/Info.plist` (and `project.pbxproj` if signing/config overrides are passed) locally. Avoid committing accidental local mutations to those files.
 

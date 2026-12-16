@@ -255,6 +255,7 @@ fn configure_generic_families(db: &mut fontdb::Database) -> Result<(), String> {
             "Arial",
             "Helvetica",
             "Helvetica Neue",
+            "Inter",
             "Arimo",
             "Vegur",
             "Roboto",

@@ -58,6 +58,7 @@ class ConnectTests(unittest.TestCase):
             "GITHUB_OUTPUT": str(self.root / "github-output"),
             "GITHUB_WORKSPACE": str(self.root / "workspace"),
             "RMT_RELEASE_MODE": "internal",
+            "RMT_APPLE_CHANNEL": "testflight",
             "RMT_APPLE_BUILD_NUMBER": "84.2",
             "APPLE_DEVELOPMENT_TEAM": TEAM,
             "APP_STORE_CONNECT_API_KEY_ID": "KEY1234567",
@@ -152,6 +153,7 @@ class ConnectTests(unittest.TestCase):
             "CFBundleVersion": "84.2",
             "CFBundleExecutable": "Rail Map Toolkit",
             "MinimumOSVersion": "16.0",
+            "RMTAppleChannel": "testflight",
         }
         (app / "Info.plist").write_bytes(plistlib.dumps(info))
         (app / "PrivacyInfo.xcprivacy").write_bytes(plistlib.dumps({"NSPrivacyTracking": False}))
@@ -218,6 +220,12 @@ class ConnectTests(unittest.TestCase):
         with self.assertRaisesRegex(connect.ConnectError, "MinimumOSVersion"):
             connect.verify(self.environment, tauri)
         info["MinimumOSVersion"] = "16.0"
+        info["RMTAppleChannel"] = "stable"
+        (app / "Info.plist").write_bytes(plistlib.dumps(info))
+        self.write_ipa(tauri, app)
+        with self.assertRaisesRegex(connect.ConnectError, "RMTAppleChannel"):
+            connect.verify(self.environment, tauri)
+        info["RMTAppleChannel"] = "testflight"
         (app / "Info.plist").write_bytes(plistlib.dumps(info))
         (app / "PrivacyInfo.xcprivacy").unlink()
         self.write_ipa(tauri, app)
