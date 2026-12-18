@@ -8,8 +8,6 @@
 
 /* Begin PBXBuildFile section */
 		A10000010000000000000001 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000001 /* main.mm */; };
-		A10000010000000000000002 /* SceneDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000002 /* SceneDelegate.mm */; };
-		A10000010000000000000003 /* WebViewRecovery.mm in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000003 /* WebViewRecovery.mm */; };
 		A10000010000000000000004 /* AppleNative.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000004 /* AppleNative.swift */; };
 		A10000010000000000000010 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000010 /* Assets.xcassets */; };
 		A10000010000000000000011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000011 /* PrivacyInfo.xcprivacy */; };
@@ -33,10 +31,7 @@
 /* Begin PBXFileReference section */
 		A20000010000000000000000 /* Rail Map Toolkit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Rail Map Toolkit.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		A20000010000000000000001 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
-		A20000010000000000000002 /* SceneDelegate.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = SceneDelegate.mm; sourceTree = "<group>"; };
-		A20000010000000000000003 /* WebViewRecovery.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = WebViewRecovery.mm; sourceTree = "<group>"; };
 		A20000010000000000000004 /* AppleNative.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleNative.swift; sourceTree = "<group>"; };
-		A20000010000000000000006 /* WebViewRecovery.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = WebViewRecovery.h; sourceTree = "<group>"; };
 		A20000010000000000000010 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A20000010000000000000011 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A20000010000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
@@ -108,9 +103,6 @@
 			children = (
 				A20000010000000000000004 /* AppleNative.swift */,
 				A20000010000000000000001 /* main.mm */,
-				A20000010000000000000002 /* SceneDelegate.mm */,
-				A20000010000000000000006 /* WebViewRecovery.h */,
-				A20000010000000000000003 /* WebViewRecovery.mm */,
 			);
 			path = railmapgen;
 			sourceTree = "<group>";
@@ -261,8 +253,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				A10000010000000000000001 /* main.mm in Sources */,
-				A10000010000000000000002 /* SceneDelegate.mm in Sources */,
-				A10000010000000000000003 /* WebViewRecovery.mm in Sources */,
 				A10000010000000000000004 /* AppleNative.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

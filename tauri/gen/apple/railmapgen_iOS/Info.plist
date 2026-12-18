@@ -48,7 +48,7 @@
 					<key>UISceneConfigurationName</key>
 					<string>Rail Map Toolkit</string>
 					<key>UISceneDelegateClassName</key>
-					<string>RMTSceneDelegate</string>
+					<string>TaoSceneDelegate</string>
 				</dict>
 			</array>
 		</dict>

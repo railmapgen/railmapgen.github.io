@@ -34,34 +34,34 @@
             }
         ]
     },
-    "Arimo": {
-        "displayName": "Arimo",
-        "url": "https://github.com/googlefonts/arimo",
+    "Inter": {
+        "displayName": "Inter",
+        "url": "https://github.com/rsms/inter",
         "split": false,
         "faces": [
             {
-                "file": "Arimo-Regular.ttf",
+                "file": "Inter-Regular.ttf",
                 "descriptors": {
                     "weight": "400",
                     "style": "normal"
                 }
             },
             {
-                "file": "Arimo-Bold.ttf",
+                "file": "Inter-Bold.ttf",
                 "descriptors": {
                     "weight": "700",
                     "style": "normal"
                 }
             },
             {
-                "file": "Arimo-Italic.ttf",
+                "file": "Inter-Italic.ttf",
                 "descriptors": {
                     "weight": "400",
                     "style": "italic"
                 }
             },
             {
-                "file": "Arimo-BoldItalic.ttf",
+                "file": "Inter-BoldItalic.ttf",
                 "descriptors": {
                     "weight": "700",
                     "style": "italic"

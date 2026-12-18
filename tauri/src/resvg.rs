@@ -1,10 +1,8 @@
 use tauri::Manager;
-#[cfg(not(target_os = "ios"))]
-use tauri_plugin_dialog::{DialogExt, MessageDialogKind};
 
 use resvg::{
     tiny_skia::{Color, Pixmap, Transform},
-    usvg::{fontdb, Options, Tree},
+    usvg::{fontdb, FontdbResolver, Options, Resolvers, Tree},
 };
 use std::{
     sync::Arc,
@@ -37,15 +35,7 @@ pub async fn render_image(
     )
     .await;
     if let Err(error) = &result {
-        #[cfg(target_os = "ios")]
-        let _ = crate::apple_export::report_error(&window, error.clone()).await;
-        #[cfg(not(target_os = "ios"))]
-        window
-            .dialog()
-            .message(error.clone())
-            .title("Export failed")
-            .kind(MessageDialogKind::Error)
-            .show(|_| {});
+        let _ = crate::file_export::report_error(&window, error.clone()).await;
     }
     result
 }
@@ -69,39 +59,14 @@ async fn render_and_export(
     })
     .await
     .map_err(|error| format!("Image rendering failed: {error}"))??;
+
     let timestamp = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map_err(|error| error.to_string())?
         .as_millis();
     let filename = format!("RMP_{timestamp}.png");
 
-    #[cfg(target_os = "ios")]
-    crate::apple_export::export_bytes(window, &filename, png_bytes).await?;
-
-    #[cfg(not(target_os = "ios"))]
-    {
-        let (sender, mut receiver) = tauri::async_runtime::channel(1);
-        window
-            .dialog()
-            .file()
-            .set_file_name(&filename)
-            .set_title("Save PNG")
-            .save_file(move |path| {
-                let _ = sender.try_send(path);
-            });
-        if let Some(path) = receiver
-            .recv()
-            .await
-            .ok_or("The file save window closed unexpectedly")?
-        {
-            let path = path.into_path().map_err(|error| error.to_string())?;
-            tauri::async_runtime::spawn_blocking(move || std::fs::write(path, png_bytes))
-                .await
-                .map_err(|error| error.to_string())?
-                .map_err(|error| format!("Failed to write PNG file: {error}"))?;
-        }
-    }
-    Ok(())
+    crate::file_export::export_bytes(window, &filename, png_bytes).await
 }
 
 #[cfg(target_os = "ios")]
@@ -137,6 +102,7 @@ fn load_font_db(
     font_db.load_system_fonts();
 
     if !is_system_fonts_only {
+        // load fonts in case of missing in user system, default choice
         let resources_path = app_handle
             .path()
             .resource_dir()
@@ -187,7 +153,9 @@ fn render_png(
 
     let myriad_pro_query = fontdb::Query {
         families: &[fontdb::Family::Name("Myriad Pro")],
-        ..fontdb::Query::default()
+        weight: fontdb::Weight(700),
+        stretch: fontdb::Stretch::Normal,
+        style: fontdb::Style::Normal,
     };
     let has_myriad = font_db_arc.query(&myriad_pro_query).is_some();
     let transformed_svg = transform_svg(&svg_string, has_myriad);
@@ -292,13 +260,18 @@ fn make_image(
     scale: f32,
     is_transparent: bool,
 ) -> Result<Vec<u8>, String> {
-    let mut options = Options {
-        fontdb: font_db,
-        ..Options::default()
+    let options = Options::default();
+    let font_resolver = FontdbResolver::new(move || font_db);
+    let mut resolvers = Resolvers {
+        font: &font_resolver,
+        ..Resolvers::default()
     };
-    options.image_href_resolver.resolve_string = Box::new(|_, _| None);
-    let tree = Tree::from_str(&svg_string, &options).map_err(|error| error.to_string())?;
+    // Block local filesystem <image href="..."> resolution; data URLs remain supported.
+    resolvers.image_href.resolve_string = Box::new(|_, _, _| None);
+    let tree = Tree::from_str(&svg_string, &options, &resolvers)
+        .map_err(|error| error.to_string())?;
     drop(svg_string);
+
     let pixmap_size = tree
         .size()
         .to_int_size()
@@ -378,6 +351,19 @@ mod tests {
             .iter()
             .filter(|pixel| pixel.alpha() != 0)
             .count()
+    }
+
+    #[test]
+    fn renders_minimal_svg_to_png() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ff0000"/></svg>"##;
+        let png = make_image(
+            svg.to_string(),
+            Arc::new(fontdb::Database::new()),
+            1.0,
+            false,
+        )
+        .expect("should render minimal SVG to PNG");
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
     }
 
     #[test]
