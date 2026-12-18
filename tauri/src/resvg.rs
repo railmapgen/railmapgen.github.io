@@ -1,22 +1,76 @@
 use tauri::Manager;
-use tauri_plugin_dialog::DialogExt;
 
 use resvg::{
     tiny_skia::{Color, Pixmap, Transform},
     usvg::{fontdb, FontdbResolver, Options, Resolvers, Tree},
 };
-use std::{sync::Arc, time::{SystemTime, UNIX_EPOCH}};
+use std::{
+    sync::Arc,
+    time::{SystemTime, UNIX_EPOCH},
+};
 
 use crate::svg_transform::transform_svg;
 
 #[tauri::command]
 pub async fn render_image(
     app_handle: tauri::AppHandle,
+    window: tauri::WebviewWindow,
     svg_string: String,
     scale: f32,
     is_transparent: bool,
     is_system_fonts_only: bool,
-) {
+) -> Result<(), String> {
+    let result = render_and_export(
+        app_handle,
+        &window,
+        svg_string,
+        scale,
+        is_transparent,
+        is_system_fonts_only,
+    )
+    .await;
+    if let Err(error) = &result {
+        let _ = crate::file_export::report_error(&window, error.clone()).await;
+    }
+    result
+}
+
+async fn render_and_export(
+    app_handle: tauri::AppHandle,
+    window: &tauri::WebviewWindow,
+    svg_string: String,
+    scale: f32,
+    is_transparent: bool,
+    is_system_fonts_only: bool,
+) -> Result<(), String> {
+    let png_bytes = tauri::async_runtime::spawn_blocking(move || {
+        render_png(
+            app_handle,
+            svg_string,
+            scale,
+            is_transparent,
+            is_system_fonts_only,
+        )
+    })
+    .await
+    .map_err(|error| format!("Image rendering failed: {error}"))??;
+
+    let timestamp = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_err(|error| error.to_string())?
+        .as_millis();
+    let filename = format!("RMP_{timestamp}.png");
+
+    crate::file_export::export_bytes(window, &filename, png_bytes).await
+}
+
+fn render_png(
+    app_handle: tauri::AppHandle,
+    svg_string: String,
+    scale: f32,
+    is_transparent: bool,
+    is_system_fonts_only: bool,
+) -> Result<Vec<u8>, String> {
     let mut font_db_arc = Arc::new(fontdb::Database::new());
     let font_db = Arc::make_mut(&mut font_db_arc);
 
@@ -25,7 +79,10 @@ pub async fn render_image(
 
     if !is_system_fonts_only {
         // load fonts in case of missing in user system, default choice
-        let resources_path = app_handle.path().resource_dir().unwrap();
+        let resources_path = app_handle
+            .path()
+            .resource_dir()
+            .map_err(|error| error.to_string())?;
         let fonts_path = resources_path.join("fonts");
         font_db.load_fonts_dir(&fonts_path);
     }
@@ -39,27 +96,7 @@ pub async fn render_image(
     let has_myriad = font_db.query(&myriad_pro_query).is_some();
     let transformed_svg = transform_svg(&svg_string, has_myriad);
 
-    let png_bytes = make_image(transformed_svg, font_db_arc, scale / 100f32, is_transparent)
-        .expect("Failed to convert SVG to PNG");
-    
-    let timestamp = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .unwrap()
-        .as_millis();
-
-    // save the PNG image to a file
-    app_handle
-        .dialog()
-        .file()
-        .set_file_name(&format!("RMP_{}.png", timestamp))
-        .set_title("Save PNG")
-        .save_file(|file_path| {
-            if let Some(valid_path) = file_path {
-                if let Some(path) = valid_path.as_path() {
-                    std::fs::write(path, png_bytes).expect("Failed to write PNG file");
-                }
-            }
-        });
+    make_image(transformed_svg, font_db_arc, scale / 100f32, is_transparent)
 }
 
 fn make_image(
