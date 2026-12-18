@@ -1,8 +1,12 @@
-"""Small regression checks for the font partition's compatibility boundaries."""
+"""Regression checks for font partitioning and derived RMG Sans calibration."""
 
 import importlib.util
+from io import BytesIO
+import json
 from pathlib import Path
 import unittest
+
+from fontTools.ttLib import TTFont
 
 
 spec = importlib.util.spec_from_file_location("build_fonts", Path(__file__).with_name("build-fonts.py"))
@@ -43,6 +47,32 @@ class FontPartitionTests(unittest.TestCase):
     def test_western_face_is_not_partitioned(self):
         codepoints = {0x20, 0x41, 0x0301, 0xFB01}
         self.assertEqual(fonts.partition(codepoints, False), [("", codepoints)])
+
+
+class RmgSansCalibrationTests(unittest.TestCase):
+    def test_all_four_faces_pass_geometry_spacing_gpos_and_ofl_checks(self):
+        sources = json.loads(fonts.SOURCES_PATH.read_text(encoding="utf-8"))
+        metadata = sources["RMG Sans"]
+        calibration = metadata["calibration"]
+
+        self.assertEqual(len(metadata["faces"]), 4)
+        self.assertEqual(len(fonts.GROTESQUE_ADV_400), 99)
+        self.assertEqual(len(fonts.GROTESQUE_ADV_700), 99)
+
+        for face_spec in metadata["faces"]:
+            source_bytes = (fonts.SOURCE_FONT_DIR / face_spec["file"]).read_bytes()
+            original = TTFont(BytesIO(source_bytes), recalcTimestamp=False)
+            original_cmap = set(original.getBestCmap() or {})
+            original_uvs = fonts.variation_sequences(original)
+            original.close()
+
+            derived = TTFont(BytesIO(source_bytes), recalcTimestamp=False)
+            fonts.build_rmg_sans_face(derived, "RMG Sans", calibration, face_spec)
+            fonts.verify_rmg_sans_font(derived, "RMG Sans", calibration, face_spec)
+
+            self.assertEqual(set(derived.getBestCmap() or {}), original_cmap)
+            self.assertEqual(fonts.variation_sequences(derived), original_uvs)
+            derived.close()
 
 
 if __name__ == "__main__":

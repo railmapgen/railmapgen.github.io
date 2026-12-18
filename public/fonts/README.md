@@ -46,11 +46,12 @@
    **Field reference:**
    - **Key (`"Font Family Name"`)**: CSS `font-family` name matching `config.json` and the font's OpenType family name (`nameID=1`).
    - **`file`** (required for single-face families): Filename inside `tauri/fonts/`.
-   - **`faces`** (required for multi-weight/style families): Array of `{ file, descriptors }` entries registered under the same CSS `font-family` (e.g. `weight`, `style`).
+   - **`faces`** (required for multi-weight/style families): Array of `{ file, outputStem?, descriptors, ... }` entries registered under the same CSS `font-family` (e.g. `weight`, `style`). Optional `outputStem` overrides the generated `.woff2` filename stem when a derived family shares source TTFs.
    - **`displayName`** (required): Human-readable name displayed in the Web Fonts dialog.
    - **`url`** (required): Official homepage or download URL linked from the Web Fonts dialog.
    - **`split`** (required): `true` for large CJK fonts (splits into ~20 `unicode-range` `.woff2` shards per face); `false` for smaller Western fonts (outputs a single `.woff2` per face).
    - **`local`** (optional): Local font name to try via `local(...)` before falling back to the remote `.woff2` (used by `Vegur-Bold` and `Vegur-Regular`).
+   - **`derivedFrom` & `calibration`** (optional): Build-time font derivation parameters (used by `RMG Sans`).
 
 4. Regenerate and verify the web fonts (requires Python 3.10+ with `scripts/requirements-fonts.txt` installed, e.g. in a temporary virtual environment):
 
@@ -62,9 +63,16 @@
 
 Generation is separate from the normal website build; committed `.woff2` assets are copied from `public/fonts` to `dist/fonts` by Vite. `npm run fonts:check` validates `public/fonts/` cleanliness, WOFF2 signatures, exact Unicode coverage, variation sequences, and manifest consistency.
 
+## Derived Fonts
+
+- **`RMG Sans`** (`RMGSans-{Regular,Bold,Italic,BoldItalic}.woff2`, licensed under `RMGSans-LICENSE.txt` — SIL OFL 1.1) is automatically derived at build time from the SIL OFL 1.1 `Inter` TTF sources in `tauri/fonts/` by `scripts/build-fonts.py`:
+  - Calibrates UPM scaling and advance widths across printable ASCII (`0x20–0x7E`) and common transit punctuation (`·`, `•`, `–`, `—`) while keeping native `Inter` outlines intact whenever sidebearing adjustment suffices.
+  - Standardizes tabular digits (`0–9` and `*.tf`) to `0.5562em` with controlled ink width, derives a clean uniform-shaft `1` (`0.728em` cap height, no bottom serif) and softly curved `7` from `Inter`'s native outlines, removes digit-involving GPOS kerning, and dampens residual non-digit micro-kerning.
+  - Writes complete `RMG Sans` family metadata and dual copyright notices (`The Inter Project Authors` and `Rail Map Toolkit`) into the OpenType `name` table. In accordance with SIL OFL 1.1 section 4, upstream authors are acknowledged solely for attribution and do not endorse this modified version.
+
 ## Partitioning & Legacy Fonts
 
-- Western fonts (`split: false`, e.g. `Inter`, `Vegur-Bold`, `Vegur-Regular`) are emitted as a single WOFF2 face without `unicodeRange`.
+- Western fonts (`split: false`, e.g. `Inter`, `RMG Sans`, `Vegur-Bold`, `Vegur-Regular`) are emitted as a single WOFF2 face without `unicodeRange`.
 - CJK fonts (`split: true`, e.g. `Noto Sans CJK SC`, `Taipei Sans TC Beta`) use the same basic-Han boundaries as the legacy MTR fonts: `U+4E00–4FFF`, then 2,048-codepoint windows through `U+9FFF`. BMP radicals, Extension A, and compatibility ideographs use aligned 2,048-codepoint windows; sparse supplementary-plane Han characters (`U+20000+`) are grouped into a single `ext` shard with a compact min–max `unicodeRange`. Non-Han characters form `core`, with Hangul in `hangul`.
 - Variation selectors are retained in the relevant shard's format-14 cmap without repeating them across manifest `unicodeRange` entries. OpenType shaping features, glyph closure, hinting, names, and license metadata are preserved.
 - Legacy `GenYoMinTW-SB` `.woff2` shards and its `config.json` entry are kept untouched for backwards compatibility, while its original `GenYoMin-TW-SB.ttf` now lives in `tauri/fonts/`.

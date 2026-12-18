@@ -69,6 +69,69 @@
             }
         ]
     },
+    "RMG Sans": {
+        "displayName": "RMG Sans",
+        "url": "https://railmapgen.org",
+        "split": false,
+        "derivedFrom": "Inter",
+        "calibration": {
+            "tabularDigitAdvance": 0.5562,
+            "spaceAdvance": 0.2778,
+            "oneTopHeight": 0.728,
+            "sevenTopHeight": 0.716,
+            "sevenBendStrength": 0.7,
+            "digitCapHeight": 0.718,
+            "nonDigitKerningDamp": 0.35,
+            "minLetterScale": 0.84,
+            "minLetterTotalSidebearing": 0.018
+        },
+        "faces": [
+            {
+                "file": "Inter-Regular.ttf",
+                "outputStem": "RMGSans-Regular",
+                "descriptors": {
+                    "weight": "400",
+                    "style": "normal"
+                },
+                "letterScale": 0.955,
+                "maxDigitInkWidth": 0.448,
+                "widthProfile": "regular"
+            },
+            {
+                "file": "Inter-Bold.ttf",
+                "outputStem": "RMGSans-Bold",
+                "descriptors": {
+                    "weight": "700",
+                    "style": "normal"
+                },
+                "letterScale": 0.985,
+                "maxDigitInkWidth": 0.43,
+                "widthProfile": "bold"
+            },
+            {
+                "file": "Inter-Italic.ttf",
+                "outputStem": "RMGSans-Italic",
+                "descriptors": {
+                    "weight": "400",
+                    "style": "italic"
+                },
+                "letterScale": 0.95,
+                "maxDigitInkWidth": 0.448,
+                "widthProfile": "regular"
+            },
+            {
+                "file": "Inter-BoldItalic.ttf",
+                "outputStem": "RMGSans-BoldItalic",
+                "descriptors": {
+                    "weight": "700",
+                    "style": "italic"
+                },
+                "letterScale": 0.98,
+                "maxDigitInkWidth": 0.43,
+                "widthProfile": "bold"
+            }
+        ]
+    },
     "Taipei Sans TC Beta": {
         "file": "TaipeiSansTCBeta-Regular.ttf",
         "displayName": "台北黑體 Regular",

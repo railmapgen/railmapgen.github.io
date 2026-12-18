@@ -523,6 +523,46 @@
             ]
         ]
     },
+    "RMG Sans": {
+        "displayName": "RMG Sans",
+        "url": "https://railmapgen.org",
+        "configs": [
+            [
+                {
+                    "source": "url('/fonts/RMGSans-Regular.woff2')",
+                    "descriptors": {
+                        "display": "swap",
+                        "weight": "400",
+                        "style": "normal"
+                    }
+                },
+                {
+                    "source": "url('/fonts/RMGSans-Bold.woff2')",
+                    "descriptors": {
+                        "display": "swap",
+                        "weight": "700",
+                        "style": "normal"
+                    }
+                },
+                {
+                    "source": "url('/fonts/RMGSans-Italic.woff2')",
+                    "descriptors": {
+                        "display": "swap",
+                        "weight": "400",
+                        "style": "italic"
+                    }
+                },
+                {
+                    "source": "url('/fonts/RMGSans-BoldItalic.woff2')",
+                    "descriptors": {
+                        "display": "swap",
+                        "weight": "700",
+                        "style": "italic"
+                    }
+                }
+            ]
+        ]
+    },
     "Taipei Sans TC Beta": {
         "displayName": "台北黑體 Regular",
         "url": "https://sites.google.com/view/jtfoundry/zh-tw/downloads",
