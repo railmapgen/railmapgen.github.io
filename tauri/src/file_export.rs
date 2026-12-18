@@ -1,4 +1,14 @@
 //! Native file export commands shared across web sub-apps and Rust PNG rendering.
+//!
+//! Exports are routed through custom Rust commands instead of built-in Tauri mechanisms because:
+//! - WebView `<a download>` in Tauri/wry downloads silently without a Save As dialog and cannot
+//!   drive mobile share sheets.
+//! - Handling export presentation in Rust avoids adding `tauri-plugin-fs` and granting filesystem
+//!   write capabilities to iframe sub-apps.
+//! - `tauri-plugin-dialog::save_file` is desktop-only, whereas mobile targets require a staged
+//!   temporary file path to hand to the OS share sheet (e.g. iOS `UIActivityViewController`).
+//!   Centralizing presentation in [`present_file`] keeps desktop Save As, future mobile sharing,
+//!   Rust-rendered PNGs ([`export_bytes`]), and error dialogs on a single code path.
 
 use std::sync::{Arc, Mutex};
 
@@ -41,6 +51,10 @@ fn ensure_platform_supported() -> Result<(), String> {
     }
 }
 
+/// Opens a staged temporary export session under `app_cache_dir/native-exports`.
+///
+/// Web sub-apps stream `Blob` data across IPC in chunks into this staged file rather than sending
+/// the entire file in a single command invocation.
 #[tauri::command]
 pub async fn begin_file_export(
     state: State<'_, ExportState>,
@@ -58,6 +72,11 @@ pub async fn begin_file_export(
     .map_err(|error| format!("Export task failed: {error}"))?
 }
 
+/// Appends a raw binary chunk (`<= 1 MiB` via [`InvokeBody::Raw`]) directly to the staged file.
+///
+/// Streaming in 1 MiB chunks keeps peak memory bounded (~1-2 MiB) for large exports such as RMP
+/// MP4 videos or high-resolution images and respects strict mobile WebView memory limits,
+/// avoiding 2-3x full-file copies across JS, WebView IPC, and Rust.
 #[tauri::command]
 pub async fn append_file_export(
     state: State<'_, ExportState>,
@@ -84,6 +103,8 @@ pub async fn append_file_export(
     .map_err(|error| format!("Export task failed: {error}"))?
 }
 
+/// Cancels an in-progress upload session and removes its staged temporary directory when the
+/// frontend fails or aborts mid-transfer.
 #[tauri::command]
 pub async fn abort_file_export(
     state: State<'_, ExportState>,
@@ -101,6 +122,8 @@ pub async fn abort_file_export(
     .map_err(|error| format!("Export task failed: {error}"))?
 }
 
+/// Closes the staged file handle and hands it to [`present_file`] for platform-specific saving
+/// (desktop Save As dialog) or sharing (future mobile share sheet).
 #[tauri::command]
 pub async fn finish_file_export(
     window: WebviewWindow,
@@ -119,6 +142,13 @@ pub async fn finish_file_export(
     present_file(&window, &state, file).await
 }
 
+/// Shared entry point for Rust-generated exports (such as `resvg::render_image` PNGs) so they
+/// reuse the same native presentation and error-dialog flow as web exports.
+///
+/// On desktop, the bytes are already in Rust memory so this prompts with `tauri-plugin-dialog`
+/// and writes directly to the chosen path without chunking or staging a temporary file. On
+/// non-desktop targets it stages a temporary file first so mobile share sheets can receive a
+/// file path via [`present_file`].
 pub async fn export_bytes(
     window: &WebviewWindow,
     filename: &str,
@@ -187,6 +217,12 @@ async fn pick_save_destination(
     }
 }
 
+/// Unified native presentation boundary, serialized via `state.presentation` so modal dialogs
+/// never overlap.
+///
+/// Desktop moves or copies the staged file to the destination chosen with `tauri-plugin-dialog`;
+/// non-desktop targets will pass the staged file path to the OS share sheet (e.g. iOS
+/// `UIActivityViewController`). The staged directory is always removed via `Drop` afterwards.
 async fn present_file(
     window: &WebviewWindow,
     state: &ExportState,
