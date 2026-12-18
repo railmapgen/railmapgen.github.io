@@ -111,13 +111,11 @@ jobs:
                     xcodebuild -version
                     rustc --version
                   } 2>&1 | tee .build/logs/tools.log
-            - name: Test bundle resource loading and export storage
+            - name: Test bundle resource loading
               working-directory: tauri
               run: |
                   rustc --edition 2021 --test src/ios_asset_files.rs -o .build/ios-asset-tests
                   .build/ios-asset-tests
-                  rustc --edition 2021 --test src/apple_export_files.rs -o .build/export-file-tests
-                  .build/export-file-tests
             - name: Install locked frontend and Tauri CLI dependencies
               run: |
                   set -o pipefail

@@ -56,28 +56,15 @@ private func topPresenter(for webView: WKWebView) -> Result<UIViewController, Pr
     return .success(presenter)
 }
 
-/// Keep the WebView edge-to-edge and register it with RMTSceneDelegate.
+/// Disable UIKit's automatic safe-area insets because the web host handles
+/// `env(safe-area-inset-*)` directly in CSS (wry 0.58 already sets autoresizingMask
+/// and disables scroll bounce, and tao 0.38 owns TaoSceneDelegate).
 @_cdecl("RMTConfigureViewport")
 public func RMTConfigureViewport(_ webViewPtr: UnsafeMutableRawPointer?) {
     guard let webViewPtr, Thread.isMainThread else { return }
     let webView = Unmanaged<WKWebView>.fromOpaque(webViewPtr).takeUnretainedValue()
     MainActor.assumeIsolated {
-        let mask: UIView.AutoresizingMask = [.flexibleWidth, .flexibleHeight]
-        webView.autoresizingMask = mask
-        if let parent = webView.superview {
-            parent.autoresizingMask = mask
-            if let host = parent.superview {
-                parent.frame = host.bounds
-            }
-            webView.frame = parent.bounds
-        }
         webView.scrollView.contentInsetAdjustmentBehavior = .never
-        if let sceneDelegate = NSClassFromString("RMTSceneDelegate") as? NSObject.Type {
-            let selector = NSSelectorFromString("registerWebView:")
-            if sceneDelegate.responds(to: selector) {
-                _ = sceneDelegate.perform(selector, with: webView)
-            }
-        }
     }
 }
 
