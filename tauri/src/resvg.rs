@@ -3,7 +3,7 @@ use tauri_plugin_dialog::DialogExt;
 
 use resvg::{
     tiny_skia::{Color, Pixmap, Transform},
-    usvg::{fontdb, Options, Tree},
+    usvg::{fontdb, FontdbResolver, Options, Resolvers, Tree},
 };
 use std::{sync::Arc, time::{SystemTime, UNIX_EPOCH}};
 
@@ -68,14 +68,15 @@ fn make_image(
     scale: f32,
     is_transparent: bool,
 ) -> Result<Vec<u8>, String> {
-    // Use default options, but provide the loaded font database.
-    let options = Options {
-        fontdb: font_db,
-        ..Options::default()
+    let options = Options::default();
+    let font_resolver = FontdbResolver::new(move || font_db);
+    let resolvers = Resolvers {
+        font: &font_resolver,
+        ..Resolvers::default()
     };
 
     // Parse the XML string into a usvg Tree structure.
-    let tree = Tree::from_str(&svg_string, &options).map_err(|e| e.to_string())?;
+    let tree = Tree::from_str(&svg_string, &options, &resolvers).map_err(|e| e.to_string())?;
 
     // Calculate the pixel size based on the SVG's size information.
     let pixmap_size = tree
@@ -100,4 +101,22 @@ fn make_image(
 
     // Encode the pixel map into PNG bytes.
     pixmap.encode_png().map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn renders_minimal_svg_to_png() {
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ff0000"/></svg>"##;
+        let png = make_image(
+            svg.to_string(),
+            Arc::new(fontdb::Database::new()),
+            1.0,
+            false,
+        )
+        .expect("should render minimal SVG to PNG");
+        assert!(png.starts_with(b"\x89PNG\r\n\x1a\n"));
+    }
 }
