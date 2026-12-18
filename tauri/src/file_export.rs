@@ -193,7 +193,7 @@ async fn present_file(
     file: ExportFile,
 ) -> Result<(), String> {
     let _presentation = state.presentation.lock().await;
-    let outcome = async {
+    let outcome: Result<(), String> = async {
         #[cfg(desktop)]
         {
             if let Some(destination) = pick_save_destination(window, &file.filename).await? {
