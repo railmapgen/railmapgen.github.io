@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn renders_minimal_svg_to_png() {
-        let svg = r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ff0000"/></svg>"#;
+        let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10" fill="#ff0000"/></svg>"##;
         let png = make_image(
             svg.to_string(),
             Arc::new(fontdb::Database::new()),
