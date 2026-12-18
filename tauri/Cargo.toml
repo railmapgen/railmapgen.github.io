@@ -7,7 +7,7 @@ license = "GPL-3.0-only"
 repository = "https://github.com/railmapgen/railmapgen.github.io/"
 default-run = "railmapgen"
 edition = "2021"
-rust-version = "1.90"
+rust-version = "1.92"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
@@ -19,10 +19,10 @@ serde_json = "1.0"
 serde = { version = "1.0", features = ["derive"] }
 tauri = { version = "2", features = [] }
 tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
-resvg = "0.45.1"
+resvg = "0.51.0"
 tauri-plugin-dialog = "2"
 tauri-plugin-updater = "2"
-xmltree = "0.11.0"
+xmltree = "0.12.0"
 
 [features]
 # this feature is used for production builds or when `devPath` points to the filesystem and the built-in dev server is disabled.
