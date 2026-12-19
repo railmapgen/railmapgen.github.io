@@ -75,19 +75,18 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
-      - name: Pull gh-pages from github
-        working-directory: ./tauri
+      - name: Prepare offline UI resources and release notes
+        id: ui
+        shell: bash
         run: |
-          git clone -b gh-pages --depth 1 https://github.com/railmapgen/railmapgen.github.io.git ui
-          cd ui
-          git clone -b gh-pages --depth 1 https://github.com/railmapgen/rmg.git
-          git clone -b gh-pages --depth 1 https://github.com/railmapgen/rmg-palette.git
-          git clone -b gh-pages --depth 1 https://github.com/railmapgen/rmg-templates.git
-          git clone -b gh-pages --depth 1 https://github.com/railmapgen/rmp.git
-          git clone -b gh-pages --depth 1 https://github.com/railmapgen/rmp-gallery.git
-          git clone -b gh-pages --depth 1 https://github.com/railmapgen/rmp-designer.git
-          git clone -b gh-pages --depth 1 https://github.com/railmapgen/rma.git
-          git clone -b gh-pages --depth 1 https://github.com/railmapgen/rsg.git
+          node tauri/scripts/prepare-ui.mjs \
+            --instance Tauri \
+            --release-notes tauri/.build/artifacts/release-notes.md
+          {
+            echo "release_body<<RMT_RELEASE_NOTES_EOF"
+            cat tauri/.build/artifacts/release-notes.md
+            echo "RMT_RELEASE_NOTES_EOF"
+          } >> "$GITHUB_OUTPUT"
       - name: Setup python
         uses: actions/setup-python@v4
         with:
@@ -114,42 +113,6 @@ jobs:
             echo "::error::TAURI_SIGNING_PRIVATE_KEY is not configured"
             exit 1
           }
-      - name: Update instance in info.json
-        working-directory: ./tauri
-        run: |
-          python -c "import json;
-          f=open('ui/info.json', 'r+');info=json.load(f);info['instance']='Tauri';f.seek(0);json.dump(info,f,indent=2);f.truncate();f.close();
-          f=open('ui/rmg/info.json', 'r+');info=json.load(f);info['instance']='Tauri';f.seek(0);json.dump(info,f,indent=2);f.truncate();f.close();
-          f=open('ui/rmg-palette/info.json', 'r+');info=json.load(f);info['instance']='Tauri';f.seek(0);json.dump(info,f,indent=2);f.truncate();f.close();
-          f=open('ui/rmg-templates/info.json', 'r+');info=json.load(f);info['instance']='Tauri';f.seek(0);json.dump(info,f,indent=2);f.truncate();f.close();
-          f=open('ui/rmp/info.json', 'r+');info=json.load(f);info['instance']='Tauri';f.seek(0);json.dump(info,f,indent=2);f.truncate();f.close();
-          f=open('ui/rmp-gallery/info.json', 'r+');info=json.load(f);info['instance']='Tauri';f.seek(0);json.dump(info,f,indent=2);f.truncate();f.close();
-          f=open('ui/rmp-designer/info.json', 'r+');info=json.load(f);info['instance']='Tauri';f.seek(0);json.dump(info,f,indent=2);f.truncate();f.close();
-          f=open('ui/rma/info.json', 'r+');info=json.load(f);info['instance']='Tauri';f.seek(0);json.dump(info,f,indent=2);f.truncate();f.close();
-          f=open('ui/rsg/info.json', 'r+');info=json.load(f);info['instance']='Tauri';f.seek(0);json.dump(info,f,indent=2);f.truncate();f.close();"
-      - name: Get versions of each project
-        run: |
-          python3 -c "import urllib.request;import json;import os;
-          railmapgen=json.loads(urllib.request.urlopen('https://railmapgen.github.io/info.json').read())['version'];
-          rmg=json.loads(urllib.request.urlopen('https://railmapgen.github.io/rmg/info.json').read())['version'];
-          rmg_palette=json.loads(urllib.request.urlopen('https://railmapgen.github.io/rmg-palette/info.json').read())['version'];
-          rmg_templates=json.loads(urllib.request.urlopen('https://railmapgen.github.io/rmg-templates/info.json').read())['version'];
-          rmp=json.loads(urllib.request.urlopen('https://railmapgen.github.io/rmp/info.json').read())['version'];
-          rmp_gallery=json.loads(urllib.request.urlopen('https://railmapgen.github.io/rmp-gallery/info.json').read())['version'];
-          rmp_designer=json.loads(urllib.request.urlopen('https://railmapgen.github.io/rmp-designer/info.json').read())['version'];
-          rma=json.loads(urllib.request.urlopen('https://railmapgen.github.io/rma/info.json').read())['version'];
-          rsg=json.loads(urllib.request.urlopen('https://railmapgen.github.io/rsg/info.json').read())['version'];
-          f=open(os.getenv('GITHUB_ENV'), 'a');
-          f.write(f'railmapgen={railmapgen}\n');
-          f.write(f'rmg={rmg}\n');
-          f.write(f'rmg_palette={rmg_palette}\n');
-          f.write(f'rmg_templates={rmg_templates}\n');
-          f.write(f'rmp={rmp}\n');
-          f.write(f'rmp_gallery={rmp_gallery}\n');
-          f.write(f'rmp_designer={rmp_designer}\n');
-          f.write(f'rma={rma}\n');
-          f.write(f'rsg={rsg}\n');
-          f.close()"
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -161,24 +124,7 @@ jobs:
           tauriScript: npx --yes --package @tauri-apps/cli@2.13.1 tauri
           tagName: ${{ needs.prepare.outputs.tag }}
           releaseName: Rail Map Toolkit Desktop Application ${{ needs.prepare.outputs.date }}
-          releaseBody: |
-            This application bundles all necessary resources into a single executable file, providing a seamless and self-contained experience whether you're offline or behind restrictive networks.
-            
-            Beyond fundamental access, it unlocks extra features, including enhanced large image rendering capabilities leveraging native architecture support for improved performance. Please note that some advanced features may require a subscription to access.
-
-            This is built and published automatically, see the following table for the version of each component.
-
-            | Component          | Version                  |
-            |--------------------|--------------------------|
-            |railmapgen.github.io|`${{ env.railmapgen }}`   |
-            |rmg                 |`${{ env.rmg }}`          |
-            |rmg-palette         |`${{ env.rmg_palette }}`  |
-            |rmg-templates       |`${{ env.rmg_templates }}`|
-            |rmp                 |`${{ env.rmp }}`          |
-            |rmp-gallery         |`${{ env.rmp_gallery }}`  |
-            |rmp-designer        |`${{ env.rmp_designer }}` |
-            |rma                 |`${{ env.rma }}`          |
-            |rsg                 |`${{ env.rsg }}`          |
+          releaseBody: ${{ steps.ui.outputs.release_body }}
           releaseDraft: false
           prerelease: false
           # Signatures are uploaded as build artifacts; the final job generates latest.json.

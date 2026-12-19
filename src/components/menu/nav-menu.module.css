@@ -19,7 +19,7 @@
         z-index: var(--mantine-z-index-popover);
 
         @media (max-width: $mantine-breakpoint-xs) {
-            width: 100vw;
+            width: 100%;
         }
     }
 
@@ -35,7 +35,7 @@
     width: var(--menu-width);
 
     @media (max-width: $mantine-breakpoint-xs) {
-        width: 100vw;
+        width: 100%;
     }
 }
 

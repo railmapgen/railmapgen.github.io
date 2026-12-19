@@ -23,6 +23,7 @@
     },
     "devDependencies": {
         "@eslint/js": "^9.39.4",
+        "@tauri-apps/cli": "2.13.1",
         "@testing-library/jest-dom": "^6.9.1",
         "@testing-library/react": "^16.3.2",
         "@testing-library/user-event": "^14.6.1",
@@ -53,7 +54,10 @@
         "lint:fix": "eslint src contributors download privacy runtime-demo --fix",
         "preview": "vite preview --host",
         "fonts:build": "python3 scripts/build-fonts.py",
-        "fonts:check": "node scripts/check-public-fonts.mjs && python3 -B scripts/test-fonts.py && python3 scripts/build-fonts.py --check"
+        "fonts:check": "node scripts/check-public-fonts.mjs && python3 -B scripts/test-fonts.py && python3 scripts/build-fonts.py --check",
+        "apple:resources": "node tauri/scripts/prepare-ui.mjs --instance AppStore",
+        "apple:test": "node --test tauri/scripts/prepare-ui.node-test.mjs scripts/apple/browser.node-test.mjs",
+        "tauri": "tauri"
     },
     "version": "3.2.53"
 }
