@@ -1,11 +1,29 @@
 import rmgRuntime from '@railmapgen/rmg-runtime';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { createTestStore, render } from '../../test-utils';
-import { apiFetch } from '../../util/api';
+import { apiFetch, AppleStoreError } from '../../util/api';
 import { API_ENDPOINT } from '../../util/constants';
+import {
+    loadAppleProducts,
+    purchaseAppleSubscription,
+    restoreAppleSubscriptions,
+} from '../../util/subscription-redemption';
 import RedeemModal from './redeem-modal';
 
-vi.mock('../../util/api', () => ({ apiFetch: vi.fn() }));
+vi.mock('../../util/api', async importOriginal => {
+    const actual = await importOriginal<typeof import('../../util/api')>();
+    return { ...actual, apiFetch: vi.fn() };
+});
+
+vi.mock('../../util/subscription-redemption', async importOriginal => {
+    const actual = await importOriginal<typeof import('../../util/subscription-redemption')>();
+    return {
+        ...actual,
+        loadAppleProducts: vi.fn(),
+        purchaseAppleSubscription: vi.fn(),
+        restoreAppleSubscriptions: vi.fn(),
+    };
+});
 
 describe('RedeemModal notifications', () => {
     afterEach(() => vi.restoreAllMocks());
@@ -81,5 +99,59 @@ describe('RedeemModal notifications', () => {
             expect(postEvent).not.toHaveBeenCalled();
             if (status === 401) expect(store.getState().account.isLoggedIn).toBe(false);
         }
+    });
+});
+
+describe('RedeemModal AppStore mode', () => {
+    beforeEach(() => {
+        vi.spyOn(rmgRuntime, 'getInstance').mockReturnValue('AppStore' as ReturnType<typeof rmgRuntime.getInstance>);
+        vi.mocked(loadAppleProducts)
+            .mockReset()
+            .mockResolvedValue({
+                cloud: { productId: 'rmp.cloud.1y', displayPrice: '$9.99' },
+                export: { productId: 'rmp.export.1y', displayPrice: '$12.99' },
+                ultimate: { productId: 'rmp.ultimate.1y', displayPrice: '$19.99' },
+            });
+        vi.mocked(purchaseAppleSubscription).mockReset();
+        vi.mocked(restoreAppleSubscriptions).mockReset();
+    });
+
+    afterEach(() => vi.restoreAllMocks());
+
+    it('hides web redemption controls and Desktop badge, displays localized prices, and handles purchase/restore', async () => {
+        const initial = createTestStore().getState();
+        const store = createTestStore({ account: { ...initial.account, isLoggedIn: true, token: 'test-token' } });
+        const onClose = vi.fn();
+        vi.mocked(purchaseAppleSubscription).mockResolvedValue('purchased');
+
+        render(<RedeemModal opened onClose={onClose} />, { store });
+
+        expect(screen.queryByRole('textbox', { name: 'Redemption code' })).not.toBeInTheDocument();
+        expect(screen.queryByText('Desktop')).not.toBeInTheDocument();
+        const cloudButton = await screen.findByRole('button', { name: '$9.99/year' });
+        expect(cloudButton).not.toHaveAttribute('data-autofocus');
+
+        fireEvent.click(cloudButton);
+        await waitFor(() => expect(purchaseAppleSubscription).toHaveBeenCalledWith(store, 'cloud'));
+        await waitFor(() => expect(onClose).toHaveBeenCalledOnce());
+    });
+
+    it('shows a clean user-facing error toast without raw StoreKit domain or code', async () => {
+        const initial = createTestStore().getState();
+        const store = createTestStore({ account: { ...initial.account, isLoggedIn: true, token: 'test-token' } });
+        const onClose = vi.fn();
+        vi.mocked(restoreAppleSubscriptions).mockRejectedValue(
+            new AppleStoreError({ domain: 'ASDErrorDomain', code: 509, message: 'Raw internal error' })
+        );
+
+        render(<RedeemModal opened onClose={onClose} />, { store });
+
+        fireEvent.click(screen.getByRole('button', { name: 'Restore Purchases' }));
+        await waitFor(() => expect(store.getState().notification.notifications).toHaveLength(1));
+        const notification = store.getState().notification.notifications[0];
+        expect(notification.message).toBe('Unable to connect to the App Store. Please try again.');
+        expect(notification.message).not.toContain('ASDErrorDomain');
+        expect(notification.message).not.toContain('509');
+        expect(onClose).not.toHaveBeenCalled();
     });
 });

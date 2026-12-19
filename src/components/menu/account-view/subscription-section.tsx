@@ -1,5 +1,6 @@
 import { Alert, Button, Card, List, Stack, Text, Title } from '@mantine/core';
 import { RMSection, RMSectionBody, RMSectionHeader } from '@railmapgen/mantine-components';
+import rmgRuntime from '@railmapgen/rmg-runtime';
 import { useTranslation } from 'react-i18next';
 import { MdWarning } from 'react-icons/md';
 import { useRootDispatch, useRootSelector } from '../../../redux';
@@ -15,6 +16,7 @@ const SubscriptionSection = () => {
     const { activeSubscriptions } = useRootSelector(state => state.account);
     const dispatch = useRootDispatch();
     const isRedeemModalOpen = useRootSelector(state => state.app.isRedeemModalOpen);
+    const isAppStore = rmgRuntime.getInstance() === 'AppStore';
 
     const noneSubscription = !activeSubscriptions.RMP_CLOUD && !activeSubscriptions.RMP_EXPORT;
 
@@ -25,7 +27,7 @@ const SubscriptionSection = () => {
                     {t('All subscriptions')}
                 </Title>
                 <Button variant="subtle" size="xs" ml="auto" onClick={() => dispatch(setIsRedeemModalOpen(true))}>
-                    {t('Redeem')}
+                    {isAppStore ? t('Get subscription') : t('Redeem')}
                 </Button>
             </RMSectionHeader>
 
@@ -70,13 +72,15 @@ const SubscriptionSection = () => {
                                 <Button color="blue" onClick={() => dispatch(setIsRedeemModalOpen(true))}>
                                     {t('Renew')}
                                 </Button>
-                                {new Date(expires).getTime() - new Date().getTime() < MILLISECONDS_TO_REMIND_RENEW && (
-                                    <Alert
-                                        title={t('Renew now and get an extra 45 days!')}
-                                        color="yellow"
-                                        icon={<MdWarning />}
-                                    />
-                                )}
+                                {!isAppStore &&
+                                    new Date(expires).getTime() - new Date().getTime() <
+                                        MILLISECONDS_TO_REMIND_RENEW && (
+                                        <Alert
+                                            title={t('Renew now and get an extra 45 days!')}
+                                            color="yellow"
+                                            icon={<MdWarning />}
+                                        />
+                                    )}
                             </Stack>
                         </Card>
                     ))}
