@@ -4,6 +4,7 @@ mod apple_browser;
 mod apple_ios;
 mod file_export;
 mod file_export_files;
+mod fonts;
 #[cfg(target_os = "ios")]
 mod ios_assets;
 mod resvg;
