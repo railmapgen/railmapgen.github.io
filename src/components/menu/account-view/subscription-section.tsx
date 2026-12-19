@@ -3,7 +3,7 @@ import { RMSection, RMSectionBody, RMSectionHeader } from '@railmapgen/mantine-c
 import { useTranslation } from 'react-i18next';
 import { MdWarning } from 'react-icons/md';
 import { useRootDispatch, useRootSelector } from '../../../redux';
-import { setIsRedeemModalOpen } from '../../../redux/app/app-slice';
+import { setIsRedeemModalOpen, setRedeemModalContext } from '../../../redux/app/app-slice';
 import RedeemModal from '../../modal/redeem-modal';
 
 const DAYS_TO_REMIND_RENEW = 90;
@@ -24,7 +24,15 @@ const SubscriptionSection = () => {
                 <Title order={3} size="h5">
                     {t('All subscriptions')}
                 </Title>
-                <Button variant="subtle" size="xs" ml="auto" onClick={() => dispatch(setIsRedeemModalOpen(true))}>
+                <Button
+                    variant="subtle"
+                    size="xs"
+                    ml="auto"
+                    onClick={() => {
+                        dispatch(setRedeemModalContext({ source: 'account_panel' }));
+                        dispatch(setIsRedeemModalOpen(true));
+                    }}
+                >
                     {t('Redeem')}
                 </Button>
             </RMSectionHeader>
@@ -67,7 +75,13 @@ const SubscriptionSection = () => {
                                 <Text>
                                     {t('Expires at:')} {new Date(expires).toLocaleString()}
                                 </Text>
-                                <Button color="blue" onClick={() => dispatch(setIsRedeemModalOpen(true))}>
+                                <Button
+                                    color="blue"
+                                    onClick={() => {
+                                        dispatch(setRedeemModalContext({ source: 'renew_button' }));
+                                        dispatch(setIsRedeemModalOpen(true));
+                                    }}
+                                >
                                     {t('Renew')}
                                 </Button>
                                 {new Date(expires).getTime() - new Date().getTime() < MILLISECONDS_TO_REMIND_RENEW && (

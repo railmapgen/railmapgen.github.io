@@ -3,6 +3,7 @@ import { clearAllListeners } from '@reduxjs/toolkit';
 import { checkTokenAndRefresh } from '../util/api';
 import { assetEnablement, getAllowedAssetTypes, getAvailableAsset } from '../util/asset-enablements';
 import { LocalStorageKey, QUERY_STRINGS, WorkspaceTab } from '../util/constants';
+import { syncAnalyticsUser } from '../util/analytics';
 import { checkInstance } from '../util/instance-checker';
 import { isSafari } from '../util/utils';
 import { login, LoginInfo } from './account/account-slice';
@@ -110,6 +111,7 @@ export const initAccountStore = (store: RootStore) => {
         logger.debug(`Get account data from local storage: ${JSON.stringify(accountData)}`);
         store.dispatch(login(accountData));
     }
+    syncAnalyticsUser(store.getState().account);
 
     // TODO: only run when the token expires
     const intervalMS = 60000;
@@ -194,17 +196,18 @@ export default function initStore(store: RootStore) {
             return JSON.stringify(currentState.account) !== JSON.stringify(previousState.account);
         },
         effect: (_action, listenerApi) => {
-            const { isLoggedIn, id, name, email, token, expires, refreshToken, refreshExpires } =
-                listenerApi.getState().account;
+            const account = listenerApi.getState().account;
+            const { isLoggedIn, id, name, email, analyticsId, token, expires, refreshToken, refreshExpires } = account;
             if (isLoggedIn) {
                 rmgRuntime.storage.set(
                     LocalStorageKey.ACCOUNT,
-                    JSON.stringify({ id, name, email, token, expires, refreshToken, refreshExpires })
+                    JSON.stringify({ id, name, email, analyticsId, token, expires, refreshToken, refreshExpires })
                 );
             } else {
                 logger.debug(`Remove account from local storage due to logout.`);
                 rmgRuntime.storage.remove(LocalStorageKey.ACCOUNT);
             }
+            syncAnalyticsUser(account);
         },
     });
 

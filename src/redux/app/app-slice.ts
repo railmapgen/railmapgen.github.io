@@ -6,6 +6,10 @@ import { logout } from '../account/account-slice';
 
 export type MenuView = 'apps' | 'links' | 'devtools' | 'language' | 'settings' | 'support' | 'account' | 'contributors';
 export type AccountPage = 'login' | 'register' | 'forgot-password';
+export interface RedeemModalContext {
+    source: 'account_panel' | 'renew_button' | 'rmp_badge';
+    gate?: string;
+}
 type FontConfig = {
     displayName?: string;
     url?: string;
@@ -20,6 +24,7 @@ export interface AppState {
     menuView: MenuView;
     accountPage: AccountPage;
     isRedeemModalOpen: boolean;
+    redeemModalContext?: RedeemModalContext;
     refreshRequired: boolean;
     lastShowDevtools: number;
     openedTabs: WorkspaceTab[];
@@ -77,6 +82,13 @@ const appSlice = createSlice({
 
         setIsRedeemModalOpen: (state, action: PayloadAction<boolean>) => {
             state.isRedeemModalOpen = action.payload;
+            if (!action.payload) {
+                state.redeemModalContext = undefined;
+            }
+        },
+
+        setRedeemModalContext: (state, action: PayloadAction<RedeemModalContext | undefined>) => {
+            state.redeemModalContext = action.payload;
         },
 
         requireRefresh: state => {
@@ -250,6 +262,7 @@ export const {
     setMenuView,
     setAccountPage,
     setIsRedeemModalOpen,
+    setRedeemModalContext,
     requireRefresh,
     showDevtools,
     hideDevtools,

@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import rmgRuntime from '@railmapgen/rmg-runtime';
 import { useRootDispatch } from '../../../redux';
 import { fetchLogin } from '../../../redux/account/account-slice';
 import { RMSection, RMSectionBody, RMSectionHeader } from '@railmapgen/mantine-components';
 import { Anchor, Button, PasswordInput, TextInput, Title } from '@mantine/core';
 import { addNotification } from '../../../redux/notification/notification-slice';
+import { Events } from '../../../util/constants';
 
 const EMAIL_REGEX = /^\S+@\S+\.\S+$/;
 const emailValidator = (value: string) => !!value.match(EMAIL_REGEX);
@@ -36,6 +38,9 @@ const LoginView = (props: { setLoginState: (_: 'login' | 'register' | 'forgot-pa
                     })
                 );
             } else {
+                if (rmgRuntime.isAllowAnalytics()) {
+                    rmgRuntime.event(Events.ACCOUNT_LOGIN);
+                }
                 dispatch(
                     addNotification({
                         title: t('Welcome ') + username,

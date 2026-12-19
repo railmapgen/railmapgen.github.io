@@ -3,11 +3,12 @@ import { RMSection, RMSectionBody, RMSectionHeader } from '@railmapgen/mantine-c
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdOutlineErrorOutline, MdOutlineInfo } from 'react-icons/md';
+import rmgRuntime from '@railmapgen/rmg-runtime';
 import { useRootDispatch } from '../../../redux';
 import { fetchLogin } from '../../../redux/account/account-slice';
 import { addNotification } from '../../../redux/notification/notification-slice';
 import { apiFetch } from '../../../util/api';
-import { API_ENDPOINT } from '../../../util/constants';
+import { API_ENDPOINT, Events } from '../../../util/constants';
 import { emailValidator, passwordValidator } from './account-utils';
 import EmailInputWithOtp from './email-input-with-otp';
 import PasswordSetup from './password-setup';
@@ -63,6 +64,9 @@ const RegisterView = (props: { setLoginState: (_: 'login' | 'register') => void 
             if (registerRep.status !== 201) {
                 showErrorToast(await registerRep.text());
                 return;
+            }
+            if (rmgRuntime.isAllowAnalytics()) {
+                rmgRuntime.event(Events.ACCOUNT_REGISTER);
             }
 
             const { error, username } = (await dispatch(fetchLogin({ email, password }))).payload as {

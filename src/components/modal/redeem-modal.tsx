@@ -8,7 +8,7 @@ import { useRootDispatch, useRootSelector } from '../../redux';
 import { fetchSubscription, logout } from '../../redux/account/account-slice';
 import { addNotification } from '../../redux/notification/notification-slice';
 import { apiFetch } from '../../util/api';
-import { API_ENDPOINT } from '../../util/constants';
+import { API_ENDPOINT, Events } from '../../util/constants';
 import rmgRuntime from '@railmapgen/rmg-runtime';
 import { SUBSCRIPTION_REDEEMED } from '../../util/subscription-redemption';
 
@@ -25,7 +25,15 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
     const { t } = useTranslation();
     const { opened, onClose } = props;
     const { isLoggedIn, token } = useRootSelector(state => state.account);
+    const redeemModalContext = useRootSelector(state => state.app.redeemModalContext);
     const dispatch = useRootDispatch();
+
+    React.useEffect(() => {
+        if (!opened || !rmgRuntime.isAllowAnalytics()) return;
+        const source = redeemModalContext?.source ?? 'account_panel';
+        const gate = redeemModalContext?.gate;
+        rmgRuntime.event(Events.REDEEM_MODAL_OPEN, { source, ...(gate ? { gate } : {}) });
+    }, [opened, redeemModalContext]);
 
     const [CDKey, setCDKey] = React.useState('');
     const [isRedeeming, setIsRedeeming] = React.useState(false);
@@ -193,19 +201,31 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                 token
             );
             if (rep.status === 401) {
+                if (rmgRuntime.isAllowAnalytics()) {
+                    rmgRuntime.event(Events.REDEEM_RESULT, { status: 'error', httpStatus: 401 });
+                }
                 showErrorToast(t('Login status expired.'));
                 dispatch(logout());
                 return;
             }
             if (rep.status !== 202) {
+                if (rmgRuntime.isAllowAnalytics()) {
+                    rmgRuntime.event(Events.REDEEM_RESULT, { status: 'error', httpStatus: rep.status });
+                }
                 const msg = (await rep.json()).message;
                 showErrorToast(t(msg));
                 return;
+            }
+            if (rmgRuntime.isAllowAnalytics()) {
+                rmgRuntime.event(Events.REDEEM_RESULT, { status: 'success' });
             }
             dispatch(fetchSubscription());
             rmgRuntime.postEvent(SUBSCRIPTION_REDEEMED, undefined);
             onClose();
         } catch (error) {
+            if (rmgRuntime.isAllowAnalytics()) {
+                rmgRuntime.event(Events.REDEEM_RESULT, { status: 'error', reason: 'network_error' });
+            }
             showErrorToast(error instanceof Error ? error.message : t('Unable to redeem'));
         } finally {
             setIsRedeeming(false);
@@ -569,6 +589,11 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                     href="https://ifdian.net/item/9c8b220c614311efab2d52540025c377"
                     target="_blank"
                     rel="noreferrer"
+                    onClick={() => {
+                        if (rmgRuntime.isAllowAnalytics()) {
+                            rmgRuntime.event(Events.REDEEM_CHANNEL_CLICK, { channel: 'afdian' });
+                        }
+                    }}
                 >
                     <span
                         style={{
@@ -635,6 +660,11 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                     href="https://github.com/railmapgen/railmapgen.github.io/wiki/Earn-Subscriptions-Through-Community-Reviews"
                     target="_blank"
                     rel="noreferrer"
+                    onClick={() => {
+                        if (rmgRuntime.isAllowAnalytics()) {
+                            rmgRuntime.event(Events.REDEEM_CHANNEL_CLICK, { channel: 'community_review' });
+                        }
+                    }}
                 >
                     <span
                         style={{
