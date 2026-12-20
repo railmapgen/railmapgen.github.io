@@ -483,49 +483,9 @@
             ]
         ]
     },
-    "Inter": {
-        "displayName": "Inter",
-        "url": "https://github.com/rsms/inter",
-        "configs": [
-            [
-                {
-                    "source": "url('/fonts/Inter-Regular.woff2')",
-                    "descriptors": {
-                        "display": "swap",
-                        "weight": "400",
-                        "style": "normal"
-                    }
-                },
-                {
-                    "source": "url('/fonts/Inter-Bold.woff2')",
-                    "descriptors": {
-                        "display": "swap",
-                        "weight": "700",
-                        "style": "normal"
-                    }
-                },
-                {
-                    "source": "url('/fonts/Inter-Italic.woff2')",
-                    "descriptors": {
-                        "display": "swap",
-                        "weight": "400",
-                        "style": "italic"
-                    }
-                },
-                {
-                    "source": "url('/fonts/Inter-BoldItalic.woff2')",
-                    "descriptors": {
-                        "display": "swap",
-                        "weight": "700",
-                        "style": "italic"
-                    }
-                }
-            ]
-        ]
-    },
     "RMG Sans": {
         "displayName": "RMG Sans",
-        "url": "https://railmapgen.org",
+        "url": "https://github.com/railmapgen/rmg-sans",
         "configs": [
             [
                 {

@@ -34,44 +34,9 @@
             }
         ]
     },
-    "Inter": {
-        "displayName": "Inter",
-        "url": "https://github.com/rsms/inter",
-        "split": false,
-        "faces": [
-            {
-                "file": "Inter-Regular.ttf",
-                "descriptors": {
-                    "weight": "400",
-                    "style": "normal"
-                }
-            },
-            {
-                "file": "Inter-Bold.ttf",
-                "descriptors": {
-                    "weight": "700",
-                    "style": "normal"
-                }
-            },
-            {
-                "file": "Inter-Italic.ttf",
-                "descriptors": {
-                    "weight": "400",
-                    "style": "italic"
-                }
-            },
-            {
-                "file": "Inter-BoldItalic.ttf",
-                "descriptors": {
-                    "weight": "700",
-                    "style": "italic"
-                }
-            }
-        ]
-    },
     "RMG Sans": {
         "displayName": "RMG Sans",
-        "url": "https://railmapgen.org",
+        "url": "https://github.com/railmapgen/rmg-sans",
         "split": false,
         "faces": [
             {
