@@ -28,7 +28,7 @@
    }
    ```
 
-   Multi-weight/style family (e.g. `Inter`, `Noto Sans CJK SC`):
+   Multi-weight/style family (e.g. `RMG Sans`, `Noto Sans CJK SC`):
    ```json
    {
        "Font Family Name": {
@@ -62,9 +62,18 @@
 
 Generation is separate from the normal website build; committed `.woff2` assets are copied from `public/fonts` to `dist/fonts` by Vite. `npm run fonts:check` validates `public/fonts/` cleanliness, WOFF2 signatures, exact Unicode coverage, variation sequences, and manifest consistency.
 
+## Derived Fonts
+
+- **`RMG Sans`** (`tauri/fonts/RMGSans-{Regular,Bold,Italic,BoldItalic}.ttf` and generated `public/fonts/RMGSans-*.woff2`, built in [railmapgen/rmg-sans](https://github.com/railmapgen/rmg-sans) and licensed under `RMGSans-LICENSE.txt` — SIL OFL 1.1) is a modified derivative of `Inter` v4.001 (SIL OFL 1.1, `The Inter Project Authors`):
+  - Applies global UPM scaling (`head.unitsPerEm` adjusted per face, affecting all glyphs and vertical metrics relative to the em square).
+  - Calibrates advance widths across printable ASCII (`0x20–0x7E`) and common transit punctuation (`·`, `•`, `–`, `—`) via proportional sidebearing adjustment first, falling back to gentle horizontal outline scaling (down to `0.84×`, or `0.78×` for `/`/`\` and `0.70×` for `_`/`–`/`—`) to prevent collisions.
+  - Standardizes tabular digits (`0–9` and `*.tf`) to `0.5562em` with controlled upright ink width, preserving native `Inter` outlines for `0, 2–6, 8–9` while redesigning `1` (`0.728em` cap height, uniform shaft, no bottom serif) and `7` (softly curved diagonal stem).
+  - Removes digit-involving GPOS kerning and dampens residual non-digit kerning to `0.35×`.
+  - Updates OpenType `name` and `OS/2` metadata (`RMG Sans` identity, dual copyright notices, `RMG ` vendor ID, attribution-only designer/trademark notices, embedded modification description, and SIL OFL 1.1 section 4 non-endorsement notice).
+
 ## Partitioning & Legacy Fonts
 
-- Western fonts (`split: false`, e.g. `Inter`, `Vegur-Bold`, `Vegur-Regular`) are emitted as a single WOFF2 face without `unicodeRange`.
+- Western fonts (`split: false`, e.g. `RMG Sans`, `Vegur-Bold`, `Vegur-Regular`) are emitted as a single WOFF2 face without `unicodeRange`.
 - CJK fonts (`split: true`, e.g. `Noto Sans CJK SC`, `Taipei Sans TC Beta`) use the same basic-Han boundaries as the legacy MTR fonts: `U+4E00–4FFF`, then 2,048-codepoint windows through `U+9FFF`. BMP radicals, Extension A, and compatibility ideographs use aligned 2,048-codepoint windows; sparse supplementary-plane Han characters (`U+20000+`) are grouped into a single `ext` shard with a compact min–max `unicodeRange`. Non-Han characters form `core`, with Hangul in `hangul`.
 - Variation selectors are retained in the relevant shard's format-14 cmap without repeating them across manifest `unicodeRange` entries. OpenType shaping features, glyph closure, hinting, names, and license metadata are preserved.
 - Legacy `GenYoMinTW-SB` `.woff2` shards and its `config.json` entry are kept untouched for backwards compatibility, while its original `GenYoMin-TW-SB.ttf` now lives in `tauri/fonts/`.
