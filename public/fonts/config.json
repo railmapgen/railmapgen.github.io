@@ -483,13 +483,13 @@
             ]
         ]
     },
-    "Inter": {
-        "displayName": "Inter",
-        "url": "https://github.com/rsms/inter",
+    "RMG Sans": {
+        "displayName": "RMG Sans",
+        "url": "https://github.com/railmapgen/rmg-sans",
         "configs": [
             [
                 {
-                    "source": "url('/fonts/Inter-Regular.woff2')",
+                    "source": "url('/fonts/RMGSans-Regular.woff2')",
                     "descriptors": {
                         "display": "swap",
                         "weight": "400",
@@ -497,7 +497,7 @@
                     }
                 },
                 {
-                    "source": "url('/fonts/Inter-Bold.woff2')",
+                    "source": "url('/fonts/RMGSans-Bold.woff2')",
                     "descriptors": {
                         "display": "swap",
                         "weight": "700",
@@ -505,7 +505,7 @@
                     }
                 },
                 {
-                    "source": "url('/fonts/Inter-Italic.woff2')",
+                    "source": "url('/fonts/RMGSans-Italic.woff2')",
                     "descriptors": {
                         "display": "swap",
                         "weight": "400",
@@ -513,7 +513,7 @@
                     }
                 },
                 {
-                    "source": "url('/fonts/Inter-BoldItalic.woff2')",
+                    "source": "url('/fonts/RMGSans-BoldItalic.woff2')",
                     "descriptors": {
                         "display": "swap",
                         "weight": "700",
