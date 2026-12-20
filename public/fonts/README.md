@@ -46,12 +46,11 @@
    **Field reference:**
    - **Key (`"Font Family Name"`)**: CSS `font-family` name matching `config.json` and the font's OpenType family name (`nameID=1`).
    - **`file`** (required for single-face families): Filename inside `tauri/fonts/`.
-   - **`faces`** (required for multi-weight/style families): Array of `{ file, outputStem?, descriptors, ... }` entries registered under the same CSS `font-family` (e.g. `weight`, `style`). Optional `outputStem` overrides the generated `.woff2` filename stem when a derived family shares source TTFs.
+   - **`faces`** (required for multi-weight/style families): Array of `{ file, descriptors }` entries registered under the same CSS `font-family` (e.g. `weight`, `style`).
    - **`displayName`** (required): Human-readable name displayed in the Web Fonts dialog.
    - **`url`** (required): Official homepage or download URL linked from the Web Fonts dialog.
    - **`split`** (required): `true` for large CJK fonts (splits into ~20 `unicode-range` `.woff2` shards per face); `false` for smaller Western fonts (outputs a single `.woff2` per face).
    - **`local`** (optional): Local font name to try via `local(...)` before falling back to the remote `.woff2` (used by `Vegur-Bold` and `Vegur-Regular`).
-   - **`derivedFrom` & `calibration`** (optional): Build-time font derivation parameters (used by `RMG Sans`).
 
 4. Regenerate and verify the web fonts (requires Python 3.10+ with `scripts/requirements-fonts.txt` installed, e.g. in a temporary virtual environment):
 
@@ -65,10 +64,12 @@ Generation is separate from the normal website build; committed `.woff2` assets 
 
 ## Derived Fonts
 
-- **`RMG Sans`** (`RMGSans-{Regular,Bold,Italic,BoldItalic}.woff2`, licensed under `RMGSans-LICENSE.txt` — SIL OFL 1.1) is automatically derived at build time from the SIL OFL 1.1 `Inter` TTF sources in `tauri/fonts/` by `scripts/build-fonts.py`:
-  - Calibrates UPM scaling and advance widths across printable ASCII (`0x20–0x7E`) and common transit punctuation (`·`, `•`, `–`, `—`) while keeping native `Inter` outlines intact whenever sidebearing adjustment suffices.
-  - Standardizes tabular digits (`0–9` and `*.tf`) to `0.5562em` with controlled ink width, derives a clean uniform-shaft `1` (`0.728em` cap height, no bottom serif) and softly curved `7` from `Inter`'s native outlines, removes digit-involving GPOS kerning, and dampens residual non-digit micro-kerning.
-  - Writes complete `RMG Sans` family metadata and dual copyright notices (`The Inter Project Authors` and `Rail Map Toolkit`) into the OpenType `name` table. In accordance with SIL OFL 1.1 section 4, upstream authors are acknowledged solely for attribution and do not endorse this modified version.
+- **`RMG Sans`** (`tauri/fonts/RMGSans-{Regular,Bold,Italic,BoldItalic}.ttf` and generated `public/fonts/RMGSans-*.woff2`, licensed under `RMGSans-LICENSE.txt` — SIL OFL 1.1) is a modified derivative of `Inter` v4.001 (SIL OFL 1.1, `The Inter Project Authors`):
+  - Applies global UPM scaling (`head.unitsPerEm` adjusted per face, affecting all glyphs and vertical metrics relative to the em square).
+  - Calibrates advance widths across printable ASCII (`0x20–0x7E`) and common transit punctuation (`·`, `•`, `–`, `—`) via proportional sidebearing adjustment first, falling back to gentle horizontal outline scaling (down to `0.84×`, or `0.78×` for `/`/`\` and `0.70×` for `_`/`–`/`—`) to prevent collisions.
+  - Standardizes tabular digits (`0–9` and `*.tf`) to `0.5562em` with controlled upright ink width, preserving native `Inter` outlines for `0, 2–6, 8–9` while redesigning `1` (`0.728em` cap height, uniform shaft, no bottom serif) and `7` (softly curved diagonal stem).
+  - Removes digit-involving GPOS kerning and dampens residual non-digit kerning to `0.35×`.
+  - Updates OpenType `name` and `OS/2` metadata (`RMG Sans` identity, dual copyright notices, `RMG ` vendor ID, attribution-only designer/trademark notices, embedded modification description, and SIL OFL 1.1 section 4 non-endorsement notice).
 
 ## Partitioning & Legacy Fonts
 
