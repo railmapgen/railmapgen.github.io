@@ -2,50 +2,57 @@ use resvg::usvg::fontdb;
 use std::sync::Arc;
 use tauri::Manager;
 
+// Desktop keeps loading system fonts so users with locally installed commercial fonts
+// (Myriad Pro, a-otf-ud-shin-go-pr6n, Johnston) get exports matching browser/WebView preview.
+// iOS loads bundled `resources/fonts` only: iOS WKWebView never exposes user-installed fonts
+// and sandboxed apps cannot read third-party font files directly, while RMP already bundles
+// RMG Sans and all fallback fonts. Skipping CoreText enumeration avoids loading hundreds of
+// iOS system fonts and filtering Apple's private outline tables (e.g. hvgl) with ttf-parser.
 pub(crate) fn load_font_db(
     app_handle: &tauri::AppHandle,
-    is_system_fonts_only: bool,
+    #[cfg_attr(target_os = "ios", allow(unused_variables))] is_system_fonts_only: bool,
 ) -> Result<Arc<fontdb::Database>, String> {
     #[cfg(target_os = "ios")]
     {
-        cached_font_db(app_handle, is_system_fonts_only)
+        cached_ios_font_db(app_handle)
     }
     #[cfg(not(target_os = "ios"))]
     {
-        build_font_db(app_handle, is_system_fonts_only)
+        build_desktop_font_db(app_handle, is_system_fonts_only)
     }
 }
 
 #[cfg(target_os = "ios")]
-fn load_ios_system_fonts(db: &mut fontdb::Database) -> Result<(), String> {
-    let paths = crate::apple_ios::system_font_paths()?;
-    let initial_faces = db.faces().count();
-    let mut first_error = None;
-    for path in &paths {
-        if let Err(error) = db.load_font_file(path) {
-            first_error.get_or_insert_with(|| error.to_string());
-        }
+fn cached_ios_font_db(app_handle: &tauri::AppHandle) -> Result<Arc<fontdb::Database>, String> {
+    use std::sync::OnceLock;
+
+    static BUNDLED_FONTS: OnceLock<Arc<fontdb::Database>> = OnceLock::new();
+    if let Some(db) = BUNDLED_FONTS.get() {
+        return Ok(Arc::clone(db));
     }
-    if db.faces().count() == initial_faces {
-        let detail = first_error
-            .map(|error| format!(": {error}"))
-            .unwrap_or_default();
-        return Err(format!(
-            "No iOS system font faces could be loaded from {} CoreText font files{detail}",
-            paths.len()
-        ));
-    }
-    Ok(())
+    let db = build_ios_font_db(app_handle)?;
+    let _ = BUNDLED_FONTS.set(Arc::clone(&db));
+    Ok(db)
 }
 
-fn build_font_db(
+#[cfg(target_os = "ios")]
+fn build_ios_font_db(app_handle: &tauri::AppHandle) -> Result<Arc<fontdb::Database>, String> {
+    let mut font_db = fontdb::Database::new();
+    let resources_path = app_handle
+        .path()
+        .resource_dir()
+        .map_err(|error| error.to_string())?;
+    font_db.load_fonts_dir(resources_path.join("fonts"));
+    configure_generic_families(&mut font_db)?;
+    Ok(Arc::new(font_db))
+}
+
+#[cfg(not(target_os = "ios"))]
+fn build_desktop_font_db(
     app_handle: &tauri::AppHandle,
     is_system_fonts_only: bool,
 ) -> Result<Arc<fontdb::Database>, String> {
     let mut font_db = fontdb::Database::new();
-    #[cfg(target_os = "ios")]
-    load_ios_system_fonts(&mut font_db)?;
-    #[cfg(not(target_os = "ios"))]
     font_db.load_system_fonts();
 
     if !is_system_fonts_only {
@@ -56,31 +63,8 @@ fn build_font_db(
             .map_err(|error| error.to_string())?;
         font_db.load_fonts_dir(resources_path.join("fonts"));
     }
-    #[cfg(any(target_os = "ios", target_os = "macos"))]
-    remove_unrenderable_fonts(&mut font_db);
     configure_generic_families(&mut font_db)?;
     Ok(Arc::new(font_db))
-}
-
-#[cfg(target_os = "ios")]
-fn cached_font_db(
-    app_handle: &tauri::AppHandle,
-    is_system_fonts_only: bool,
-) -> Result<Arc<fontdb::Database>, String> {
-    use std::sync::OnceLock;
-    static SYSTEM_ONLY: OnceLock<Arc<fontdb::Database>> = OnceLock::new();
-    static WITH_BUNDLED: OnceLock<Arc<fontdb::Database>> = OnceLock::new();
-    let slot = if is_system_fonts_only {
-        &SYSTEM_ONLY
-    } else {
-        &WITH_BUNDLED
-    };
-    if let Some(db) = slot.get() {
-        return Ok(Arc::clone(db));
-    }
-    let db = build_font_db(app_handle, is_system_fonts_only)?;
-    let _ = slot.set(Arc::clone(&db));
-    Ok(db)
 }
 
 fn has_family(db: &fontdb::Database, family: fontdb::Family<'_>) -> bool {
@@ -89,44 +73,6 @@ fn has_family(db: &fontdb::Database, family: fontdb::Family<'_>) -> bool {
         ..fontdb::Query::default()
     })
     .is_some()
-}
-
-#[cfg(any(target_os = "ios", target_os = "macos", test))]
-pub(crate) fn remove_unrenderable_fonts(db: &mut fontdb::Database) {
-    // Recent Apple fonts can advertise a full cmap while storing outlines in
-    // private tables (e.g. hvgl). Filter out faces whose outlines resvg cannot read.
-    let unsupported: Vec<_> = db
-        .faces()
-        .filter_map(|face| {
-            if face
-                .families
-                .iter()
-                .any(|(name, _)| name.contains("LastResort"))
-            {
-                return Some(face.id);
-            }
-            let renderable = db
-                .with_face_data(face.id, |data, index| {
-                    ttf_parser::Face::parse(data, index)
-                        .map(|font| {
-                            let tables = font.tables();
-                            tables.glyf.is_some()
-                                || tables.cff.is_some()
-                                || tables.cff2.is_some()
-                                || tables.svg.is_some()
-                                || tables.sbix.is_some()
-                                || tables.cbdt.is_some()
-                                || tables.colr.is_some()
-                        })
-                        .unwrap_or(false)
-                })
-                .unwrap_or(false);
-            (!renderable).then_some(face.id)
-        })
-        .collect();
-    for id in unsupported {
-        db.remove_face(id);
-    }
 }
 
 /// Repair generic family mappings when default desktop font names are unavailable.
@@ -142,12 +88,12 @@ pub(crate) fn configure_generic_families(db: &mut fontdb::Database) -> Result<()
             "Arial",
             "Helvetica",
             "Helvetica Neue",
-            "Inter",
-            "Arimo",
+            "RMG Sans",
             "Vegur",
             "Roboto",
             "M PLUS 2",
             "Taipei Sans TC Beta",
+            "Noto Sans CJK SC",
         ]
         .into_iter()
         .find(|name| has_family(db, fontdb::Family::Name(name)))
@@ -160,10 +106,12 @@ pub(crate) fn configure_generic_families(db: &mut fontdb::Database) -> Result<()
             "Times",
             "源樣明體",
             "GenYoMin TW",
+            "Noto Sans CJK SC",
             "Taipei Sans TC Beta",
             "M PLUS 2",
             "Vegur",
             "Roboto",
+            "RMG Sans",
         ]
         .into_iter()
         .find(|name| has_family(db, fontdb::Family::Name(name)))
@@ -177,10 +125,37 @@ pub(crate) fn configure_generic_families(db: &mut fontdb::Database) -> Result<()
 mod tests {
     use super::*;
     use resvg::usvg::fontdb;
+    use std::path::PathBuf;
 
     #[test]
     fn empty_font_database_reports_an_error() {
         let mut database = fontdb::Database::new();
         assert!(configure_generic_families(&mut database).is_err());
+    }
+
+    #[test]
+    fn bundled_fonts_configure_rmg_sans_and_gen_yo_min_as_generic_families() {
+        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
+        let mut database = fontdb::Database::new();
+        database.load_fonts_dir(root.join("fonts"));
+        configure_generic_families(&mut database).unwrap();
+
+        let sans = database
+            .query(&fontdb::Query {
+                families: &[fontdb::Family::SansSerif],
+                ..fontdb::Query::default()
+            })
+            .and_then(|id| database.face(id))
+            .expect("SansSerif should resolve to a bundled face");
+        assert!(sans.families.iter().any(|(name, _)| name == "RMG Sans"));
+
+        let serif = database
+            .query(&fontdb::Query {
+                families: &[fontdb::Family::Serif],
+                ..fontdb::Query::default()
+            })
+            .and_then(|id| database.face(id))
+            .expect("Serif should resolve to a bundled face");
+        assert!(serif.families.iter().any(|(name, _)| name == "源樣明體"));
     }
 }
