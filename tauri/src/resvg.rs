@@ -152,6 +152,7 @@ mod tests {
         let mut database = fontdb::Database::new();
         database.load_fonts_dir(root.join("fonts"));
         database.load_fonts_dir(root.join("ui/rmp/fonts"));
+        assert!(query(&database, fontdb::Family::Name("RMG Sans")).is_some());
         assert!(query(&database, fontdb::Family::Name("Vegur")).is_some());
         assert!(query(&database, fontdb::Family::Name("源樣明體")).is_some());
         database
@@ -215,6 +216,7 @@ mod tests {
         assert!(query(&database, fontdb::Family::SansSerif).is_some());
         assert!(query(&database, fontdb::Family::Serif).is_some());
         for (family, text) in [
+            ("'RMG Sans', sans-serif", "Shanghai"),
             ("Arial, sans-serif", "Shanghai"),
             ("SimHei, 'STHeiti T0C', 'PingFang SC', sans-serif", "上海"),
         ] {
@@ -232,35 +234,6 @@ mod tests {
         for text in ["Uninstalled font", "中文站名"] {
             assert!(painted_pixels(&rendered(&database, Some("RMT Uninstalled Font"), text)) > 0);
             assert!(painted_pixels(&rendered(&database, None, text)) > 0);
-        }
-    }
-
-    #[test]
-    fn font_with_cmap_but_unsupported_outlines_does_not_block_fallback() {
-        let root = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-        let mut bytes = std::fs::read(root.join("fonts/Vegur-Regular.ttf")).unwrap();
-        let count = u16::from_be_bytes([bytes[4], bytes[5]]) as usize;
-        let glyph_table = (0..count)
-            .map(|index| 12 + index * 16)
-            .find(|offset| &bytes[*offset..*offset + 4] == b"glyf")
-            .unwrap();
-        bytes[glyph_table..glyph_table + 4].copy_from_slice(b"hvgl");
-        let mut database = fontdb::Database::new();
-        database.load_font_data(bytes);
-        database
-            .load_font_file(root.join("fonts/GenYoMin-TW-SB.ttf"))
-            .unwrap();
-        let unsupported = query(&database, fontdb::Family::Name("Vegur")).unwrap();
-        crate::fonts::configure_generic_families(&mut database).unwrap();
-        assert_eq!(
-            painted_pixels(&rendered(&database, Some("Vegur"), "A Metro")),
-            0
-        );
-        crate::fonts::remove_unrenderable_fonts(&mut database);
-        crate::fonts::configure_generic_families(&mut database).unwrap();
-        assert!(database.face(unsupported).is_none());
-        for text in ["A Metro", "上海地铁"] {
-            assert!(painted_pixels(&rendered(&database, Some("Vegur"), text)) > 0);
         }
     }
 

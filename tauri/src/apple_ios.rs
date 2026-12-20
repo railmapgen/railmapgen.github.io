@@ -1,4 +1,4 @@
-//! Thin FFI wrappers over `tauri/gen/apple/Sources/railmapgen/AppleNative.swift` for iOS UIKit & CoreText.
+//! Thin FFI wrappers over `tauri/gen/apple/Sources/railmapgen/AppleNative.swift` for iOS UIKit & SafariServices.
 
 use std::{
     ffi::{c_char, c_void, CStr, CString},
@@ -22,8 +22,6 @@ unsafe extern "C" {
         context: *mut c_void,
         callback: ExportCallback,
     );
-    fn RMTCopySystemFontPaths() -> *mut c_char;
-    fn RMTFreeCString(ptr: *mut c_char);
 }
 
 pub fn configure_viewport(window: &tauri::WebviewWindow) -> tauri::Result<()> {
@@ -99,22 +97,4 @@ pub fn present_export(
         drop(unsafe { Box::from_raw(raw_ctx as *mut Box<dyn FnOnce(Result<bool, String>) + Send>) });
     }
     result
-}
-
-pub fn system_font_paths() -> Result<Vec<PathBuf>, String> {
-    let raw = unsafe { RMTCopySystemFontPaths() };
-    if raw.is_null() {
-        return Err("CoreText provided no usable iOS system font file URLs".to_string());
-    }
-    let text = unsafe { CStr::from_ptr(raw) }.to_string_lossy().into_owned();
-    unsafe { RMTFreeCString(raw) };
-    let paths: Vec<PathBuf> = text
-        .lines()
-        .filter(|line| !line.is_empty())
-        .map(PathBuf::from)
-        .collect();
-    if paths.is_empty() {
-        return Err("CoreText provided no usable iOS system font file URLs".to_string());
-    }
-    Ok(paths)
 }

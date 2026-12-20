@@ -15,7 +15,6 @@
 		A10000010000000000000022 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000022 /* AVFoundation.framework */; };
 		A10000010000000000000023 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000023 /* CoreGraphics.framework */; };
 		A10000010000000000000024 /* CoreMedia.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000024 /* CoreMedia.framework */; };
-		A10000010000000000000025 /* CoreText.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000025 /* CoreText.framework */; };
 		A10000010000000000000026 /* CoreVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000026 /* CoreVideo.framework */; };
 		A10000010000000000000027 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000027 /* Foundation.framework */; };
 		A10000010000000000000028 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000028 /* Metal.framework */; };
@@ -40,7 +39,6 @@
 		A20000010000000000000022 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
 		A20000010000000000000023 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
 		A20000010000000000000024 /* CoreMedia.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreMedia.framework; path = System/Library/Frameworks/CoreMedia.framework; sourceTree = SDKROOT; };
-		A20000010000000000000025 /* CoreText.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreText.framework; path = System/Library/Frameworks/CoreText.framework; sourceTree = SDKROOT; };
 		A20000010000000000000026 /* CoreVideo.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreVideo.framework; path = System/Library/Frameworks/CoreVideo.framework; sourceTree = SDKROOT; };
 		A20000010000000000000027 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
 		A20000010000000000000028 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
@@ -62,7 +60,6 @@
 				A10000010000000000000022 /* AVFoundation.framework in Frameworks */,
 				A10000010000000000000023 /* CoreGraphics.framework in Frameworks */,
 				A10000010000000000000024 /* CoreMedia.framework in Frameworks */,
-				A10000010000000000000025 /* CoreText.framework in Frameworks */,
 				A10000010000000000000026 /* CoreVideo.framework in Frameworks */,
 				A10000010000000000000027 /* Foundation.framework in Frameworks */,
 				A10000010000000000000028 /* Metal.framework in Frameworks */,
@@ -124,7 +121,6 @@
 				A20000010000000000000022 /* AVFoundation.framework */,
 				A20000010000000000000023 /* CoreGraphics.framework */,
 				A20000010000000000000024 /* CoreMedia.framework */,
-				A20000010000000000000025 /* CoreText.framework */,
 				A20000010000000000000026 /* CoreVideo.framework */,
 				A20000010000000000000027 /* Foundation.framework */,
 				A20000010000000000000028 /* Metal.framework */,

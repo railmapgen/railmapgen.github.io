@@ -22,7 +22,6 @@ tauri-plugin-http = { version = "2", features = ["unsafe-headers"] }
 resvg = "0.51.0"
 tauri-plugin-dialog = "2"
 xmltree = "0.12.0"
-ttf-parser = "0.25"
 
 [target.'cfg(not(any(target_os = "ios", target_os = "android")))'.dependencies]
 tauri-plugin-updater = "2"

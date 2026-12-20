@@ -1,5 +1,4 @@
 #if os(iOS)
-import CoreText
 import Foundation
 import SafariServices
 import UIKit
@@ -169,29 +168,5 @@ public func RMTPresentExport(
         }
         presenter.present(controller, animated: true, completion: nil)
     }
-}
-
-/// Return newline-separated absolute paths of installed iOS system fonts via CoreText.
-/// Caller must release the returned pointer with `RMTFreeCString`.
-@_cdecl("RMTCopySystemFontPaths")
-public func RMTCopySystemFontPaths() -> UnsafeMutablePointer<CChar>? {
-    let collection = CTFontCollectionCreateFromAvailableFonts(nil)
-    guard let descriptors = CTFontCollectionCreateMatchingFontDescriptors(collection) as? [CTFontDescriptor] else {
-        return nil
-    }
-    var paths = Set<String>()
-    for descriptor in descriptors {
-        if let url = CTFontDescriptorCopyAttribute(descriptor, kCTFontURLAttribute) as? URL,
-           url.isFileURL {
-            paths.insert(url.path)
-        }
-    }
-    guard !paths.isEmpty else { return nil }
-    return strdup(paths.sorted().joined(separator: "\n"))
-}
-
-@_cdecl("RMTFreeCString")
-public func RMTFreeCString(_ pointer: UnsafeMutablePointer<CChar>?) {
-    free(pointer)
 }
 #endif
