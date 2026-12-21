@@ -1,4 +1,9 @@
 #!/usr/bin/env node
+// Invoked by Xcode's "Synchronize offline applications" build phase during iOS builds
+// (see tauri/gen/apple/railmapgen.xcodeproj/project.pbxproj; skipped when TAURI_RMT_SKIP_IOS_RESOURCES=1).
+// Copies tauri/ui into .app/assets/ui (served from disk by ios_assets::BundleAssets instead of
+// embedding into libapp.a) and merges tauri/fonts + tauri/ui/rmp/fonts into .app/assets/fonts
+// for native resvg PNG exports.
 import { cpSync, existsSync, mkdirSync, realpathSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
