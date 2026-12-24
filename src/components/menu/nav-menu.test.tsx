@@ -6,8 +6,6 @@ import i18n from '../../i18n/config';
 import { createTestStore, render } from '../../test-utils';
 import NavMenu from './nav-menu';
 
-const languageLabel = 'Language/语言/語言/言語/언어';
-
 describe('Language navigation', () => {
     afterEach(async () => {
         cleanup();
@@ -15,7 +13,7 @@ describe('Language navigation', () => {
         await i18n.changeLanguage('en');
     });
 
-    it('Shows all five languages in a panel alongside Settings', async () => {
+    it('Shows all eight languages in a panel alongside Settings', async () => {
         const user = userEvent.setup();
         render(
             <MemoryRouter>
@@ -28,12 +26,12 @@ describe('Language navigation', () => {
         expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
         expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
 
-        await user.click(screen.getByRole('button', { name: languageLabel }));
-        expect(screen.getByRole('heading', { name: languageLabel })).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Language' }));
+        expect(screen.getByRole('heading', { name: 'Language' })).toBeInTheDocument();
         expect(screen.queryByRole('heading', { name: 'Settings' })).not.toBeInTheDocument();
         expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
 
-        for (const name of ['English', '简体中文', '繁體中文', '日本語', '한국어']) {
+        for (const name of ['English', '简体中文', '繁體中文', '日本語', '한국어', 'Français', 'Español', 'Русский']) {
             expect(screen.getByRole('button', { name })).toBeVisible();
         }
         expect(screen.getByRole('button', { name: 'English', pressed: true })).toBeInTheDocument();
@@ -48,24 +46,43 @@ describe('Language navigation', () => {
             { store: createTestStore() }
         );
 
-        await user.click(screen.getByRole('button', { name: languageLabel }));
+        await user.click(screen.getByRole('button', { name: 'Language' }));
         await user.click(screen.getByRole('button', { name: '日本語' }));
 
         expect(rmgRuntime.getLanguage()).toBe('ja');
         expect(i18n.language).toBe('ja');
+        expect(screen.getByRole('heading', { name: '言語' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: '日本語', pressed: true })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'English', pressed: false })).toBeInTheDocument();
 
         await user.click(screen.getByRole('button', { name: i18n.t('Settings') }));
-        await user.click(screen.getByRole('button', { name: languageLabel }));
+        await user.click(screen.getByRole('button', { name: '言語' }));
         expect(screen.getByRole('button', { name: '日本語', pressed: true })).toBeInTheDocument();
 
         await act(async () => {
             await i18n.changeLanguage('ko');
         });
-        expect(screen.getByRole('heading', { name: languageLabel })).toBeInTheDocument();
+        expect(screen.getByRole('heading', { name: '언어' })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: '한국어', pressed: true })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: '日本語', pressed: false })).toBeInTheDocument();
+
+        await act(async () => {
+            await i18n.changeLanguage('fr');
+        });
+        expect(screen.getByRole('heading', { name: 'Langue' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Français', pressed: true })).toBeInTheDocument();
+
+        await act(async () => {
+            await i18n.changeLanguage('es');
+        });
+        expect(screen.getByRole('heading', { name: 'Idioma' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Español', pressed: true })).toBeInTheDocument();
+
+        await act(async () => {
+            await i18n.changeLanguage('ru');
+        });
+        expect(screen.getByRole('heading', { name: 'Язык' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Русский', pressed: true })).toBeInTheDocument();
     });
 });
 
