@@ -32,7 +32,7 @@ export default defineConfig({
     },
     server: {
         proxy: {
-            '^(/rmg/|/rmp/|/rma/|/rsg/|/rmg-palette/|/rmg-template/|/rmg-templates/|/rmp-gallery/|/rmp-designer/|/mantine-components/|/svg-assets/|/rmg-translate/|/__APP_NAME__/|/rmg-runtime/)':
+            '^(/rmg/|/rmp/|/rma/|/rsg/|/rmg-palette/|/rmg-template/|/rmg-templates/|/rmp-gallery/|/rmp-designer/|/mantine-components/|/svg-assets/|/rmg-translate/|/__APP_NAME__/|/rmg-runtime/|/rmt-blog/)':
                 {
                     target: 'https://railmapgen.github.io',
                     changeOrigin: true,
