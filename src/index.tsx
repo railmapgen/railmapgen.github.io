@@ -17,7 +17,8 @@ import { registerOnRMPSaveChange } from './util/local-storage-save';
 import { RMErrorBoundary, RMMantineProvider } from '@railmapgen/mantine-components';
 import { LoadingOverlay } from '@mantine/core';
 import { addRemoteNotification } from './redux/notification/notification-slice';
-import { installAppleSubscriptions, registerSubscriptionRedemption } from './util/subscription-redemption';
+import { installAppleSubscriptions } from './util/apple-subscriptions';
+import { registerSubscriptionRedemption } from './util/subscription-redemption';
 
 let root: Root;
 const AppRoot = lazy(() => import('./components/app-root'));

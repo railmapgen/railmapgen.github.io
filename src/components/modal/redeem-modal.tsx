@@ -5,7 +5,7 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuRoute, LuSparkles } from 'react-icons/lu';
 import { MdCheck } from 'react-icons/md';
-import type { AppleSubscriptionPlan } from '../../util/subscription-redemption';
+import type { AppleSubscriptionPlan } from '../../util/apple-subscriptions';
 import ApplePurchaseSection from './apple-purchase-section';
 import { getGuideColors } from './redeem-modal-styles';
 import WebRedemptionSection from './web-redemption-section';

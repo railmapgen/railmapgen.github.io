@@ -1,13 +1,14 @@
 import rmgRuntime from '@railmapgen/rmg-runtime';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
 import { createTestStore, render } from '../../test-utils';
-import { apiFetch, AppleStoreError } from '../../util/api';
-import { API_ENDPOINT } from '../../util/constants';
+import { apiFetch } from '../../util/api';
 import {
+    AppleStoreError,
     loadAppleProducts,
     purchaseAppleSubscription,
     restoreAppleSubscriptions,
-} from '../../util/subscription-redemption';
+} from '../../util/apple-subscriptions';
+import { API_ENDPOINT } from '../../util/constants';
 import RedeemModal from './redeem-modal';
 
 vi.mock('../../util/api', async importOriginal => {
@@ -15,8 +16,8 @@ vi.mock('../../util/api', async importOriginal => {
     return { ...actual, apiFetch: vi.fn() };
 });
 
-vi.mock('../../util/subscription-redemption', async importOriginal => {
-    const actual = await importOriginal<typeof import('../../util/subscription-redemption')>();
+vi.mock('../../util/apple-subscriptions', async importOriginal => {
+    const actual = await importOriginal<typeof import('../../util/apple-subscriptions')>();
     return {
         ...actual,
         loadAppleProducts: vi.fn(),

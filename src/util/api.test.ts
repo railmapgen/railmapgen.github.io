@@ -1,7 +1,6 @@
-import rmgRuntime from '@railmapgen/rmg-runtime';
 import { login, logout } from '../redux/account/account-slice';
 import { createTestStore } from '../test-utils';
-import { AppleStoreError, checkTokenAndRefresh, getAppleConfiguration, getAppleSubscriptionBridge } from './api';
+import { checkTokenAndRefresh } from './api';
 
 const makeLoggedInStore = (overrides: Record<string, unknown> = {}) => {
     const initial = createTestStore().getState();
@@ -21,72 +20,9 @@ const makeLoggedInStore = (overrides: Record<string, unknown> = {}) => {
     });
 };
 
-describe('Apple StoreKit bridge & token refresh', () => {
-    const nativeWindow = window as unknown as {
-        webkit?: { messageHandlers?: { rmtSubscriptions?: { postMessage: ReturnType<typeof vi.fn> } } };
-    };
-
+describe('token refresh', () => {
     afterEach(() => {
-        delete nativeWindow.webkit;
         vi.restoreAllMocks();
-    });
-
-    it('masks non-app native StoreKit errors while preserving RailMapToolkit.StoreKit messages', () => {
-        const appError = new AppleStoreError({
-            domain: 'RailMapToolkit.StoreKit',
-            code: 10,
-            message: 'The configured App Store in-app purchases are unavailable.',
-        });
-        expect(appError.message).toBe('The configured App Store in-app purchases are unavailable.');
-
-        const storeKitError = new AppleStoreError({
-            domain: 'ASDErrorDomain',
-            code: 509,
-            message: 'No active account',
-        });
-        expect(storeKitError.message).toBe('Unable to connect to the App Store. Please try again.');
-        expect(storeKitError.domain).toBe('ASDErrorDomain');
-        expect(storeKitError.code).toBe(509);
-        expect(storeKitError.nativeMessage).toBe('No active account');
-    });
-
-    it('throws when outside AppStore or bridge is missing, and unwraps error replies', async () => {
-        vi.spyOn(rmgRuntime, 'getInstance').mockReturnValue('GitHub' as ReturnType<typeof rmgRuntime.getInstance>);
-        expect(() => getAppleSubscriptionBridge()).toThrow('App Store purchases are unavailable in this version.');
-
-        vi.spyOn(rmgRuntime, 'getInstance').mockReturnValue('AppStore' as ReturnType<typeof rmgRuntime.getInstance>);
-        expect(() => getAppleSubscriptionBridge()).toThrow('App Store purchases are unavailable in this version.');
-
-        const postMessage = vi.fn().mockResolvedValue({
-            error: {
-                domain: 'RailMapToolkit.StoreKit',
-                code: 14,
-                message: 'The App Store transaction could not be verified.',
-            },
-        });
-        nativeWindow.webkit = { messageHandlers: { rmtSubscriptions: { postMessage } } };
-        const bridge = getAppleSubscriptionBridge();
-        await expect(bridge.postMessage({ type: 'configuration' })).rejects.toBeInstanceOf(AppleStoreError);
-    });
-
-    it('validates Apple configuration and rejects TestFlight with PRODUCTION environment', async () => {
-        const bridge = {
-            postMessage: vi
-                .fn()
-                .mockResolvedValueOnce({ channel: 'stable', environment: 'PRODUCTION' })
-                .mockResolvedValueOnce({ channel: 'testflight', environment: 'PRODUCTION' })
-                .mockResolvedValueOnce({ channel: 'unknown', environment: 'SANDBOX' }),
-        };
-        await expect(getAppleConfiguration(bridge)).resolves.toEqual({
-            channel: 'stable',
-            environment: 'PRODUCTION',
-        });
-        await expect(getAppleConfiguration(bridge)).rejects.toThrow(
-            'This TestFlight build only supports Sandbox purchases. Install it through TestFlight to continue.'
-        );
-        await expect(getAppleConfiguration(bridge)).rejects.toThrow(
-            'The App Store payment environment could not be verified.'
-        );
     });
 
     it('deduplicates concurrent token refreshes for the same store', async () => {

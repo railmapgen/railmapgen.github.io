@@ -4,14 +4,14 @@ import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { useRootDispatch, useRootSelector, useRootStore } from '../../redux';
 import { addNotification } from '../../redux/notification/notification-slice';
-import { AppleStoreError } from '../../util/api';
 import {
     ApplePlanProduct,
+    AppleStoreError,
     AppleSubscriptionPlan,
     loadAppleProducts,
     purchaseAppleSubscription,
     restoreAppleSubscriptions,
-} from '../../util/subscription-redemption';
+} from '../../util/apple-subscriptions';
 import type { PaidPlanInfo } from './redeem-modal';
 import { getGuideColors, getPrimaryButtonVars } from './redeem-modal-styles';
 
