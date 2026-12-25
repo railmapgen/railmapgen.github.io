@@ -1,25 +1,15 @@
-import { Button, Modal, Table, TextInput, UnstyledButton, useComputedColorScheme } from '@mantine/core';
-import { useFocusWithin, useHover, useMediaQuery } from '@mantine/hooks';
+import { Modal, Table, UnstyledButton, useComputedColorScheme } from '@mantine/core';
+import { useMediaQuery } from '@mantine/hooks';
+import rmgRuntime from '@railmapgen/rmg-runtime';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { LuRoute, LuSparkles } from 'react-icons/lu';
-import { MdArrowOutward, MdCheck, MdGroups, MdKey } from 'react-icons/md';
-import { useRootDispatch, useRootSelector, useRootStore } from '../../redux';
-import { fetchSubscription, logout } from '../../redux/account/account-slice';
-import { addNotification } from '../../redux/notification/notification-slice';
-import { apiFetch, AppleStoreError } from '../../util/api';
-import { API_ENDPOINT } from '../../util/constants';
-import rmgRuntime, { logger } from '@railmapgen/rmg-runtime';
-import {
-    ApplePlanProduct,
-    AppleSubscriptionPlan,
-    loadAppleProducts,
-    purchaseAppleSubscription,
-    restoreAppleSubscriptions,
-    SUBSCRIPTION_REDEEMED,
-} from '../../util/subscription-redemption';
+import { MdCheck } from 'react-icons/md';
+import type { AppleSubscriptionPlan } from '../../util/subscription-redemption';
+import ApplePurchaseSection from './apple-purchase-section';
+import WebRedemptionSection from './web-redemption-section';
 
-interface GuideColors {
+export interface GuideColors {
     surface: string;
     text: string;
     muted: string;
@@ -28,7 +18,7 @@ interface GuideColors {
     ultimate: string;
 }
 
-interface PaidPlanInfo {
+export interface PaidPlanInfo {
     name: string;
     description: string;
     tone: AppleSubscriptionPlan;
@@ -37,119 +27,9 @@ interface PaidPlanInfo {
     icon: React.ReactNode;
 }
 
-const ApplePurchaseSection = (props: {
-    paidPlans: PaidPlanInfo[];
-    appleProducts: Partial<Record<AppleSubscriptionPlan, ApplePlanProduct>>;
-    isMobile: boolean;
-    isLoggedIn: boolean;
-    purchasingPlan: AppleSubscriptionPlan | null;
-    isRestoring: boolean;
-    guideColors: GuideColors;
-    primaryButtonVars: () => { root: Record<string, string> };
-    onPurchase: (plan: AppleSubscriptionPlan) => void;
-    onRestore: () => void;
-}) => {
-    const { t } = useTranslation();
-    const {
-        paidPlans,
-        appleProducts,
-        isMobile,
-        isLoggedIn,
-        purchasingPlan,
-        isRestoring,
-        guideColors,
-        primaryButtonVars,
-        onPurchase,
-        onRestore,
-    } = props;
-    const busy = purchasingPlan !== null || isRestoring;
-    const getPriceLabel = (plan: AppleSubscriptionPlan) => {
-        const displayPrice = appleProducts[plan]?.displayPrice;
-        return displayPrice ? t('{{price}}/year', { price: displayPrice }) : t('Subscribe with App Store');
-    };
-
-    return (
-        <div style={{ marginTop: 20 }}>
-            <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : 'repeat(3, 1fr)', gap: 12 }}>
-                {paidPlans.map(plan => (
-                    <div
-                        key={plan.tone}
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            justifyContent: 'space-between',
-                            gap: 12,
-                            padding: 16,
-                            border: `1px solid ${guideColors.border}`,
-                            borderRadius: 12,
-                            background: guideColors.soft,
-                        }}
-                    >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                            <span
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: 32,
-                                    height: 32,
-                                    borderRadius: 8,
-                                    color: plan.color,
-                                    background: plan.background,
-                                    flexShrink: 0,
-                                }}
-                                aria-hidden
-                            >
-                                <span
-                                    style={{
-                                        width: plan.tone === 'ultimate' ? 20 : 28,
-                                        height: plan.tone === 'ultimate' ? 20 : 28,
-                                    }}
-                                >
-                                    {plan.icon}
-                                </span>
-                            </span>
-                            <div>
-                                <div style={{ fontSize: 14, fontWeight: 700, color: plan.color }}>{plan.name}</div>
-                                <div style={{ fontSize: 11, color: guideColors.muted }}>{plan.description}</div>
-                            </div>
-                        </div>
-                        <Button
-                            size="md"
-                            radius="md"
-                            fullWidth
-                            disabled={!isLoggedIn || (busy && purchasingPlan !== plan.tone)}
-                            loading={purchasingPlan === plan.tone}
-                            style={{ fontSize: 13, minHeight: isMobile ? 44 : undefined }}
-                            vars={primaryButtonVars}
-                            onClick={() => onPurchase(plan.tone)}
-                        >
-                            {getPriceLabel(plan.tone)}
-                        </Button>
-                    </div>
-                ))}
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'center', marginTop: 14 }}>
-                <Button
-                    variant="subtle"
-                    size="sm"
-                    disabled={!isLoggedIn || (busy && !isRestoring)}
-                    loading={isRestoring}
-                    onClick={onRestore}
-                >
-                    {t('Restore Purchases')}
-                </Button>
-            </div>
-        </div>
-    );
-};
-
 const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
     const { t } = useTranslation();
     const { opened, onClose } = props;
-    const { isLoggedIn, token } = useRootSelector(state => state.account);
-    const dispatch = useRootDispatch();
-    const store = useRootStore();
     const isAppStore = rmgRuntime.getInstance() === 'AppStore';
     const isDark = useComputedColorScheme('light') === 'dark';
     const ld = (light: string, dark: string) => (isDark ? dark : light);
@@ -162,103 +42,8 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
         ultimate: ld('#8d6728', '#dfc083'),
     };
 
-    const [CDKey, setCDKey] = React.useState('');
-    const [isRedeeming, setIsRedeeming] = React.useState(false);
-    const [appleProducts, setAppleProducts] = React.useState<Partial<Record<AppleSubscriptionPlan, ApplePlanProduct>>>(
-        {}
-    );
-    const [purchasingPlan, setPurchasingPlan] = React.useState<AppleSubscriptionPlan | null>(null);
-    const [isRestoringApple, setIsRestoringApple] = React.useState(false);
     const [selectedPlan, setSelectedPlan] = React.useState(1);
     const isMobile = useMediaQuery('(max-width: 900px)', false, { getInitialValueInEffect: false });
-    const { hovered: supportHovered, ref: supportRef } = useHover<HTMLAnchorElement>();
-    const { hovered: communityHovered, ref: communityRef } = useHover<HTMLAnchorElement>();
-    const { focused: codeFocused, ref: codeRef } = useFocusWithin<HTMLInputElement>();
-
-    React.useEffect(() => {
-        if (!opened || !isAppStore) return;
-        let cancelled = false;
-        void loadAppleProducts(store)
-            .then(products => {
-                if (!cancelled) setAppleProducts(products);
-            })
-            .catch(() => {});
-        return () => {
-            cancelled = true;
-        };
-    }, [opened, isAppStore, isLoggedIn, store]);
-
-    const showAppleError = (error: unknown, fallback: string) => {
-        if (error instanceof AppleStoreError) {
-            logger.warn(`Apple StoreKit error (${error.domain} ${error.code}): ${error.nativeMessage}`);
-        }
-        const message = t(error instanceof Error && error.message ? error.message : fallback);
-        dispatch(
-            addNotification({
-                title: t('App Store subscription'),
-                message,
-                type: 'error',
-                duration: 9000,
-            })
-        );
-    };
-
-    const handleAppleSubscription = async (plan: AppleSubscriptionPlan) => {
-        if (!isLoggedIn || purchasingPlan !== null || isRestoringApple) return;
-        setPurchasingPlan(plan);
-        try {
-            const status = await purchaseAppleSubscription(store, plan);
-            if (status === 'pending') {
-                dispatch(
-                    addNotification({
-                        title: t('App Store subscription'),
-                        message: t('Your purchase is awaiting approval.'),
-                        type: 'info',
-                        duration: 9000,
-                    })
-                );
-            } else if (status === 'withheld') {
-                dispatch(
-                    addNotification({
-                        title: t('App Store subscription'),
-                        message: t('Your App Store purchase could not be applied to this account.'),
-                        type: 'info',
-                        duration: 9000,
-                    })
-                );
-            } else if (status === 'purchased') {
-                onClose();
-            }
-        } catch (error) {
-            showAppleError(error, 'Unable to open App Store subscriptions.');
-        } finally {
-            setPurchasingPlan(null);
-        }
-    };
-
-    const handleAppleRestore = async () => {
-        if (!isLoggedIn || purchasingPlan !== null || isRestoringApple) return;
-        setIsRestoringApple(true);
-        try {
-            const status = await restoreAppleSubscriptions(store);
-            if (status === 'restored') {
-                onClose();
-            } else if (status === 'empty') {
-                dispatch(
-                    addNotification({
-                        title: t('App Store subscription'),
-                        message: t('No purchases to restore.'),
-                        type: 'info',
-                        duration: 9000,
-                    })
-                );
-            }
-        } catch (error) {
-            showAppleError(error, 'Unable to restore App Store purchases.');
-        } finally {
-            setIsRestoringApple(false);
-        }
-    };
 
     const primaryButtonVars = () => ({
         root: {
@@ -406,45 +191,6 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
         { label: t('SubscriptionGuide.videoClean'), values: [false, false, true, true] },
         { label: t('SubscriptionGuide.overlay'), values: [false, false, true, true] },
     ];
-
-    const showErrorToast = (msg: string) =>
-        dispatch(
-            addNotification({
-                title: t('Unable to redeem'),
-                message: msg,
-                type: 'error',
-                duration: 9000,
-            })
-        );
-
-    const handleRedeem = async (CDKey: string) => {
-        if (!isLoggedIn || isRedeeming) return;
-        setIsRedeeming(true);
-        try {
-            const rep = await apiFetch(
-                API_ENDPOINT.SUBSCRIPTION_REDEEM,
-                { method: 'POST', body: JSON.stringify({ cdkey: CDKey.trim() }) },
-                token
-            );
-            if (rep.status === 401) {
-                showErrorToast(t('Login status expired.'));
-                dispatch(logout());
-                return;
-            }
-            if (rep.status !== 202) {
-                const msg = (await rep.json()).message;
-                showErrorToast(t(msg));
-                return;
-            }
-            dispatch(fetchSubscription());
-            rmgRuntime.postEvent(SUBSCRIPTION_REDEEMED, undefined);
-            onClose();
-        } catch (error) {
-            showErrorToast(error instanceof Error ? error.message : t('Unable to redeem'));
-        } finally {
-            setIsRedeeming(false);
-        }
-    };
 
     return (
         <Modal
@@ -790,259 +536,21 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
 
             {isAppStore ? (
                 <ApplePurchaseSection
+                    opened={opened}
                     paidPlans={plans.filter((plan): plan is PaidPlanInfo => plan.tone !== 'free')}
-                    appleProducts={appleProducts}
                     isMobile={isMobile}
-                    isLoggedIn={isLoggedIn}
-                    purchasingPlan={purchasingPlan}
-                    isRestoring={isRestoringApple}
                     guideColors={guideColors}
                     primaryButtonVars={primaryButtonVars}
-                    onPurchase={plan => void handleAppleSubscription(plan)}
-                    onRestore={() => void handleAppleRestore()}
+                    onClose={onClose}
                 />
             ) : (
-                <>
-                    <h3 style={{ margin: '23px 0 10px', fontSize: 14, fontWeight: 650 }}>
-                        {t('SubscriptionGuide.methods')}
-                    </h3>
-                    <div style={{ display: 'grid', gridTemplateColumns: isMobile ? '1fr' : '1fr 1fr', gap: 12 }}>
-                        <UnstyledButton
-                            component="a"
-                            ref={supportRef}
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 12,
-                                padding: '17px 16px',
-                                border: '1px solid',
-                                borderColor: supportHovered ? '#aebbcf' : guideColors.border,
-                                borderRadius: 12,
-                                textDecoration: 'none',
-                                color: guideColors.text,
-                                background: supportHovered ? guideColors.soft : guideColors.surface,
-                                transition: 'border-color 150ms, background 150ms',
-                            }}
-                            href="https://ifdian.net/item/9c8b220c614311efab2d52540025c377"
-                            target="_blank"
-                            rel="noreferrer"
-                        >
-                            <span
-                                style={{
-                                    display: 'flex',
-                                    flexShrink: 0,
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: 36,
-                                    height: 36,
-                                    borderRadius: 11,
-                                    background: ld('#f2ecfc', '#352d48'),
-                                    color: ld('#8660bc', '#b59add'),
-                                }}
-                            >
-                                <img
-                                    src={`${import.meta.env.BASE_URL}images/afdian.png`}
-                                    width={28}
-                                    height={28}
-                                    style={{ objectFit: 'contain' }}
-                                    alt=""
-                                />
-                            </span>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 8,
-                                        flexWrap: 'wrap',
-                                        fontSize: 14,
-                                        fontWeight: 650,
-                                    }}
-                                >
-                                    爱发电{' '}
-                                    <span style={{ color: guideColors.muted, fontSize: 10, fontWeight: 400 }}>
-                                        {t('SubscriptionGuide.support')}
-                                    </span>
-                                </div>
-                                <p
-                                    style={{
-                                        margin: '5px 0 0',
-                                        color: guideColors.muted,
-                                        fontSize: 11,
-                                        lineHeight: 1.6,
-                                    }}
-                                >
-                                    {t('SubscriptionGuide.supportDescription')}
-                                </p>
-                            </div>
-                            <MdArrowOutward
-                                style={{ flexShrink: 0, width: 17, height: 17, color: guideColors.muted }}
-                                aria-hidden
-                            />
-                        </UnstyledButton>
-                        <UnstyledButton
-                            component="a"
-                            ref={communityRef}
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: 12,
-                                padding: '17px 16px',
-                                border: '1px solid',
-                                borderColor: communityHovered ? '#aebbcf' : guideColors.border,
-                                borderRadius: 12,
-                                textDecoration: 'none',
-                                color: guideColors.text,
-                                background: communityHovered ? guideColors.soft : guideColors.surface,
-                                transition: 'border-color 150ms, background 150ms',
-                            }}
-                            href="https://github.com/railmapgen/railmapgen.github.io/wiki/Earn-Subscriptions-Through-Community-Reviews"
-                            target="_blank"
-                            rel="noreferrer"
-                        >
-                            <span
-                                style={{
-                                    display: 'flex',
-                                    flexShrink: 0,
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: 36,
-                                    height: 36,
-                                    borderRadius: 11,
-                                    background: ld('#eaf3fc', '#26394d'),
-                                    color: ld('#4a7eaf', '#98bde2'),
-                                }}
-                            >
-                                <MdGroups size={21} aria-hidden />
-                            </span>
-                            <div style={{ flex: 1, minWidth: 0 }}>
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: 8,
-                                        flexWrap: 'wrap',
-                                        fontSize: 14,
-                                        fontWeight: 650,
-                                    }}
-                                >
-                                    {t('Community review')}{' '}
-                                    <span style={{ color: guideColors.muted, fontSize: 10, fontWeight: 400 }}>
-                                        {t('SubscriptionGuide.contribute')}
-                                    </span>
-                                </div>
-                                <p
-                                    style={{
-                                        margin: '5px 0 0',
-                                        color: guideColors.muted,
-                                        fontSize: 11,
-                                        lineHeight: 1.6,
-                                    }}
-                                >
-                                    {t('SubscriptionGuide.communityDescription')}
-                                </p>
-                            </div>
-                            <MdArrowOutward
-                                style={{ flexShrink: 0, width: 17, height: 17, color: guideColors.muted }}
-                                aria-hidden
-                            />
-                        </UnstyledButton>
-                    </div>
-
-                    <form
-                        style={{
-                            display: 'flex',
-                            flexDirection: isMobile ? 'column' : 'row',
-                            alignItems: isMobile ? 'stretch' : 'center',
-                            justifyContent: 'space-between',
-                            gap: isMobile ? 14 : 20,
-                            marginTop: 20,
-                            padding: 18,
-                            border: `1px solid ${guideColors.border}`,
-                            borderRadius: 12,
-                            background: guideColors.soft,
-                        }}
-                        onSubmit={event => {
-                            event.preventDefault();
-                            void handleRedeem(CDKey);
-                        }}
-                    >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 11 }}>
-                            <span
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                    width: 32,
-                                    height: 32,
-                                    borderRadius: '50%',
-                                    color: '#68778b',
-                                    background: guideColors.surface,
-                                }}
-                            >
-                                <MdKey size={20} style={{ transform: 'rotate(-30deg)' }} aria-hidden />
-                            </span>
-                            <div>
-                                <h3 style={{ margin: 0, fontSize: 14, fontWeight: 650 }}>
-                                    {t('SubscriptionGuide.haveCode')}
-                                </h3>
-                                <p style={{ margin: '5px 0 0', fontSize: 11, color: guideColors.muted }}>
-                                    {t('SubscriptionGuide.codeDescription')}
-                                </p>
-                            </div>
-                        </div>
-                        <div
-                            style={{
-                                display: 'flex',
-                                flexDirection: isMobile ? 'column' : 'row',
-                                alignItems: isMobile ? 'stretch' : 'center',
-                                gap: 8,
-                                width: isMobile ? '100%' : '44%',
-                            }}
-                        >
-                            <TextInput
-                                ref={codeRef}
-                                data-autofocus={isMobile ? undefined : true}
-                                label={t('Redemption code')}
-                                placeholder={t('Enter your CDKey here')}
-                                value={CDKey}
-                                onChange={({ currentTarget: { value } }) => setCDKey(value)}
-                                styles={{
-                                    root: { flex: 1, minWidth: 0 },
-                                    label: {
-                                        position: 'absolute',
-                                        width: 1,
-                                        height: 1,
-                                        padding: 0,
-                                        margin: -1,
-                                        overflow: 'hidden',
-                                        clipPath: 'inset(50%)',
-                                        whiteSpace: 'nowrap',
-                                    },
-                                    input: {
-                                        fontSize: isMobile ? 16 : 12,
-                                        background: guideColors.surface,
-                                        borderColor: codeFocused ? '#7597bb' : guideColors.border,
-                                        color: guideColors.text,
-                                        boxShadow: codeFocused ? '0 0 0 3px #6991ba14' : undefined,
-                                    },
-                                }}
-                                size="md"
-                                radius="md"
-                            />
-                            <Button
-                                type="submit"
-                                size="md"
-                                radius="md"
-                                loading={isRedeeming}
-                                style={{ fontSize: 13, paddingInline: 24, minHeight: isMobile ? 44 : undefined }}
-                                vars={primaryButtonVars}
-                            >
-                                {t('Redeem')}
-                            </Button>
-                        </div>
-                    </form>
-                </>
+                <WebRedemptionSection
+                    isMobile={isMobile}
+                    isDark={isDark}
+                    guideColors={guideColors}
+                    primaryButtonVars={primaryButtonVars}
+                    onClose={onClose}
+                />
             )}
         </Modal>
     );
