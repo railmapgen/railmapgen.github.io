@@ -1,4 +1,4 @@
-import { Button, TextInput, UnstyledButton } from '@mantine/core';
+import { Button, TextInput, UnstyledButton, useComputedColorScheme } from '@mantine/core';
 import { useFocusWithin, useHover } from '@mantine/hooks';
 import rmgRuntime from '@railmapgen/rmg-runtime';
 import React from 'react';
@@ -10,22 +10,22 @@ import { addNotification } from '../../redux/notification/notification-slice';
 import { apiFetch } from '../../util/api';
 import { API_ENDPOINT } from '../../util/constants';
 import { SUBSCRIPTION_REDEEMED } from '../../util/subscription-redemption';
-import type { GuideColors } from './redeem-modal';
+import { getGuideColors, getPrimaryButtonVars } from './redeem-modal-styles';
 
 interface WebRedemptionSectionProps {
     isMobile: boolean;
-    isDark: boolean;
-    guideColors: GuideColors;
-    primaryButtonVars: () => { root: Record<string, string> };
     onClose: () => void;
 }
 
 const WebRedemptionSection = (props: WebRedemptionSectionProps) => {
     const { t } = useTranslation();
-    const { isMobile, isDark, guideColors, primaryButtonVars, onClose } = props;
+    const { isMobile, onClose } = props;
     const { isLoggedIn, token } = useRootSelector(state => state.account);
     const dispatch = useRootDispatch();
+    const isDark = useComputedColorScheme('light') === 'dark';
     const ld = (light: string, dark: string) => (isDark ? dark : light);
+    const guideColors = getGuideColors(isDark);
+    const primaryButtonVars = getPrimaryButtonVars(isDark);
 
     const [CDKey, setCDKey] = React.useState('');
     const [isRedeeming, setIsRedeeming] = React.useState(false);

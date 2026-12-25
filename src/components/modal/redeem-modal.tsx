@@ -7,16 +7,8 @@ import { LuRoute, LuSparkles } from 'react-icons/lu';
 import { MdCheck } from 'react-icons/md';
 import type { AppleSubscriptionPlan } from '../../util/subscription-redemption';
 import ApplePurchaseSection from './apple-purchase-section';
+import { getGuideColors } from './redeem-modal-styles';
 import WebRedemptionSection from './web-redemption-section';
-
-export interface GuideColors {
-    surface: string;
-    text: string;
-    muted: string;
-    border: string;
-    soft: string;
-    ultimate: string;
-}
 
 export interface PaidPlanInfo {
     name: string;
@@ -33,26 +25,10 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
     const isAppStore = rmgRuntime.getInstance() === 'AppStore';
     const isDark = useComputedColorScheme('light') === 'dark';
     const ld = (light: string, dark: string) => (isDark ? dark : light);
-    const guideColors: GuideColors = {
-        surface: ld('#ffffff', '#1c212b'),
-        text: ld('#263044', '#e3e8ef'),
-        muted: ld('#778091', '#97a1b2'),
-        border: ld('#e8ebef', '#333b48'),
-        soft: ld('#f7f8fa', '#252c37'),
-        ultimate: ld('#8d6728', '#dfc083'),
-    };
+    const guideColors = getGuideColors(isDark);
 
     const [selectedPlan, setSelectedPlan] = React.useState(1);
     const isMobile = useMediaQuery('(max-width: 900px)', false, { getInitialValueInEffect: false });
-
-    const primaryButtonVars = () => ({
-        root: {
-            '--button-bg': ld('#344c68', '#86a9d1'),
-            '--button-hover': ld('#263c56', '#86a9d1'),
-            '--button-color': ld('#ffffff', '#15263b'),
-            '--button-hover-color': ld('#ffffff', '#15263b'),
-        },
-    });
 
     const plans: {
         name: string;
@@ -539,18 +515,10 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                     opened={opened}
                     paidPlans={plans.filter((plan): plan is PaidPlanInfo => plan.tone !== 'free')}
                     isMobile={isMobile}
-                    guideColors={guideColors}
-                    primaryButtonVars={primaryButtonVars}
                     onClose={onClose}
                 />
             ) : (
-                <WebRedemptionSection
-                    isMobile={isMobile}
-                    isDark={isDark}
-                    guideColors={guideColors}
-                    primaryButtonVars={primaryButtonVars}
-                    onClose={onClose}
-                />
+                <WebRedemptionSection isMobile={isMobile} onClose={onClose} />
             )}
         </Modal>
     );

@@ -72,15 +72,13 @@ const SubscriptionSection = () => {
                                 <Button color="blue" onClick={() => dispatch(setIsRedeemModalOpen(true))}>
                                     {t('Renew')}
                                 </Button>
-                                {!isAppStore &&
-                                    new Date(expires).getTime() - new Date().getTime() <
-                                        MILLISECONDS_TO_REMIND_RENEW && (
-                                        <Alert
-                                            title={t('Renew now and get an extra 45 days!')}
-                                            color="yellow"
-                                            icon={<MdWarning />}
-                                        />
-                                    )}
+                                {new Date(expires).getTime() - new Date().getTime() < MILLISECONDS_TO_REMIND_RENEW && (
+                                    <Alert
+                                        title={t('Renew now and get an extra 45 days!')}
+                                        color="yellow"
+                                        icon={<MdWarning />}
+                                    />
+                                )}
                             </Stack>
                         </Card>
                     ))}
