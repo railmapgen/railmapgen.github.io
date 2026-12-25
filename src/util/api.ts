@@ -62,11 +62,30 @@ const refreshToken = async (refreshToken: string) => {
     return refresh;
 };
 
+/**
+ * Tracks the in-flight refresh request per store so concurrent callers
+ * (startup check, 60s timer, and on-demand 401 retries) share a single
+ * `/auth/refresh` call instead of racing with rotating refresh tokens.
+ */
 const pendingTokenRefreshes = new WeakMap<RootStore, Promise<void>>();
 
 /**
- * Check if the token is expired, and refresh it if needed using the refresh token.
- * Logout the user if the refresh token is also expired or the refresh fails.
+ * Check if the access token is expired, and refresh it if needed using the refresh token.
+ * Logs out the user if the refresh token is missing, expired, or the refresh request fails.
+ *
+ * Concurrent calls on the same store share the in-flight refresh promise. Before mutating
+ * Redux state on completion or failure, `isSameSession` verifies the account session has
+ * not changed (e.g. logout or switching accounts) while the request was in flight.
+ *
+ * `force = true` is used in two cases:
+ * 1. On app load (`src/index.tsx`) to verify connectivity and log out if offline, allowing
+ *    the app to render and skipping subsequent `syncAfterLogin` / `fetchSubscription`.
+ * 2. On HTTP 401 retry (e.g. `authorizedFetch` in `src/util/apple-subscriptions.ts`) when
+ *    the server rejects the access token despite the local clock not reaching `expires`.
+ *
+ * @param store The Redux store.
+ * @param force Whether to force a refresh regardless of the local `expires` timestamp.
+ * @returns Promise resolving once the check (and any shared refresh) finishes.
  */
 export const checkTokenAndRefresh = async (store: RootStore, force = false) => {
     const account = store.getState().account;
