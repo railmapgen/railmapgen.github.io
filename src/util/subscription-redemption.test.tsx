@@ -83,7 +83,7 @@ describe('subscription redemption entry', () => {
                 isRedeemModalOpen: false,
             });
             act(() => store.dispatch(login(loginInfo)));
-            expect(screen.getByRole('button', { name: 'Redeem' })).toBeInTheDocument();
+            expect(screen.getByRole('button', { name: 'Get subscription' })).toBeInTheDocument();
             expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
         }
     );
