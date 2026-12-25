@@ -14,11 +14,6 @@ mod updater;
 #[cfg(desktop)]
 mod updater_download;
 
-#[cfg(target_os = "ios")]
-unsafe extern "C" {
-    fn RMTRegisterSubscriptionsWebView(webview: *mut std::ffi::c_void);
-}
-
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default()
@@ -87,9 +82,7 @@ pub fn run() {
                 tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
                     .build()?;
             apple_ios::configure_viewport(&window)?;
-            window.with_webview(|webview| {
-                unsafe { RMTRegisterSubscriptionsWebView(webview.inner().cast()) };
-            })?;
+            apple_ios::register_subscriptions(&window)?;
         }
         #[cfg(desktop)]
         updater::spawn_check(app.handle().clone());

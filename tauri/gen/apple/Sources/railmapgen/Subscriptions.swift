@@ -1,12 +1,16 @@
+// StoreKit 2 in-app purchase bridge (iOS only).
+//
+// Design rationale: Unlike file export and external browser routing (where Rust owns
+// cross-platform logic or navigation hooks), StoreKit 2 is purely iOS-native with 7
+// structured async operations and a background `Transaction.updates` stream. Using
+// `WKScriptMessageHandlerWithReply` directly lets WebKit marshal JS objects/Promises
+// natively without adding a pass-through Rust JSON FFI layer and `unsafe` callback
+// memory management.
+#if os(iOS)
 import Foundation
 import StoreKit
-import WebKit
-
-#if os(iOS)
 import UIKit
-#elseif os(macOS)
-import AppKit
-#endif
+import WebKit
 
 private func isBundledSubscriptionURL(_ url: URL?) -> Bool {
     guard let url, url.port == nil, url.user == nil, url.password == nil else { return false }
@@ -312,17 +316,10 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         for product: Product,
         webView: WKWebView
     ) async throws -> Product.PurchaseResult {
-        #if os(iOS)
         if #available(iOS 17.0, *), let scene = webView.window?.windowScene {
             return try await product.purchase(confirmIn: scene)
         }
         return try await product.purchase()
-        #elseif os(macOS)
-        if #available(macOS 15.2, *), let window = webView.window {
-            return try await product.purchase(confirmIn: window)
-        }
-        return try await product.purchase()
-        #endif
     }
 
     private func restore(_ body: [String: Any], reply: @escaping SubscriptionReply) {
@@ -433,3 +430,4 @@ public func RMTRegisterSubscriptionsWebView(_ pointer: UnsafeMutableRawPointer?)
         DispatchQueue.main.async { RMTSubscriptions.shared.register(webView) }
     }
 }
+#endif

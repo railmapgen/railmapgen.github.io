@@ -1,4 +1,4 @@
-//! Thin FFI wrappers over `tauri/gen/apple/Sources/railmapgen/AppleNative.swift` for iOS UIKit & SafariServices.
+//! Thin FFI wrappers over `AppleNative.swift` and `Subscriptions.swift` for iOS UIKit, SafariServices, and StoreKit 2.
 
 use std::{
     ffi::{c_char, c_void, CStr, CString},
@@ -10,6 +10,7 @@ type ExportCallback = extern "C" fn(*mut c_void, bool, *const c_char);
 
 unsafe extern "C" {
     fn RMTConfigureViewport(webview: *mut c_void);
+    fn RMTRegisterSubscriptionsWebView(webview: *mut c_void);
     fn RMTPresentBrowser(
         webview: *mut c_void,
         url: *const c_char,
@@ -27,6 +28,12 @@ unsafe extern "C" {
 pub fn configure_viewport(window: &tauri::WebviewWindow) -> tauri::Result<()> {
     window.with_webview(|webview| {
         unsafe { RMTConfigureViewport(webview.inner().cast()) };
+    })
+}
+
+pub fn register_subscriptions(window: &tauri::WebviewWindow) -> tauri::Result<()> {
+    window.with_webview(|webview| {
+        unsafe { RMTRegisterSubscriptionsWebView(webview.inner().cast()) };
     })
 }
 
