@@ -6,24 +6,60 @@
 // `WKScriptMessageHandlerWithReply` directly lets WebKit marshal JS objects/Promises
 // natively without adding a pass-through Rust JSON FFI layer and `unsafe` callback
 // memory management.
+//
+// ## Role & Boundary (Native Counterpart to `src/util/apple-subscriptions.ts`)
+// - This file is a thin StoreKit 2 bridge: it NEVER talks to `rmg-server` and NEVER
+//   grants entitlements directly.
+// - Verify-before-Finish: `purchase()` and `Transaction.updates` deliberately do NOT
+//   call `transaction.finish()`. Signed JWS receipts are returned to JS, which sends
+//   them to `rmg-server` for verification and only then sends a `finish` message here.
+// - Origin Guard: Only main-frame messages from the bundled `tauri://localhost` origin
+//   are accepted; external pages and iframes cannot invoke StoreKit.
+//
+// ## Architecture & Message Flow
+//   Rust (`tauri/src/apple_ios.rs`)
+//     -> RMTRegisterSubscriptionsWebView(wkWebView)
+//          -> RMTSubscriptions.register(_:)
+//               1) Attach `window.webkit.messageHandlers.rmtSubscriptions`
+//               2) Start background `StoreKit.Transaction.updates` listener
+//                    -> emits `window` event `rmt-apple-transaction` -> JS runs `recover`
+//
+//   JS (`src/util/apple-subscriptions.ts`)
+//     -> postMessage({ type, ... })
+//          -> origin guard (`tauri://localhost` main frame)
+//               |-- "configuration"          -> Info.plist channel + AppTransaction env
+//               |-- "hasPendingTransactions" -> lightweight scan of Transaction.unfinished
+//               |-- "products"               -> Product.products(for:) -> localized prices
+//               |-- "purchase"               -> lock -> env check -> Apple sheet -> JWS (un-finished)
+//               |-- "restore"                -> lock -> env check -> AppStore.sync() -> unfinished + entitlements
+//               |-- "recover"                -> silent (no sync) -> env check -> unfinished only
+//               +-- "finish"                 -> transaction.finish() after rmg-server confirms delivery
+//          -> reply({ ... }) or reply({ error: { domain, code, message } })
 #if os(iOS)
 import Foundation
 import StoreKit
 import UIKit
 import WebKit
 
+/// Restricts StoreKit bridge messages and JS events to the bundled local app origin
+/// (`tauri://localhost` with no port or credentials).
 private func isBundledSubscriptionURL(_ url: URL?) -> Bool {
     guard let url, url.port == nil, url.user == nil, url.password == nil else { return false }
     return url.scheme?.lowercased() == "tauri" && url.host?.lowercased() == "localhost"
 }
 
+/// Reads the build distribution channel (`"testflight"` or `"stable"`) from `Info.plist`.
 private let subscriptionBuildChannel: String = {
     let raw = Bundle.main.object(forInfoDictionaryKey: "RMTAppleChannel") as? String
     return raw?.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == "testflight" ? "testflight" : "stable"
 }()
 
+/// WebKit async reply callback `(result, errorString)`.
+/// Errors are always sent as `{ "error": { domain, code, message } }` in the first argument
+/// rather than the raw error string so JS receives structured diagnostics.
 private typealias SubscriptionReply = (Any?, String?) -> Void
 
+/// Normalizes any Swift or StoreKit `Error` into a JS-serializable `{ domain, code, message }` dictionary.
 private func subscriptionErrorDetails(_ error: Error) -> [String: Any] {
     let native = error as NSError
     return [
@@ -33,12 +69,14 @@ private func subscriptionErrorDetails(_ error: Error) -> [String: Any] {
     ]
 }
 
+/// Logs native error diagnostics via `NSLog` and replies to JS with a structured `{ "error": ... }` payload.
 private func replySubscriptionError(_ error: Error, reply: SubscriptionReply) {
     let details = subscriptionErrorDetails(error)
     NSLog("[RMTStoreKit] %@ (%d): %@", details["domain"] as? String ?? "", details["code"] as? Int ?? 0, details["message"] as? String ?? "")
     reply(["error": details], nil)
 }
 
+/// Wraps an app-owned error message under the `RailMapToolkit.StoreKit` domain before replying to JS.
 private func replySubscriptionError(_ message: String, code: Int, reply: SubscriptionReply) {
     let error = NSError(
         domain: "RailMapToolkit.StoreKit",
@@ -48,6 +86,7 @@ private func replySubscriptionError(_ message: String, code: Int, reply: Subscri
     replySubscriptionError(error, reply: reply)
 }
 
+/// Maps StoreKit's `AppStore.Environment` to `"PRODUCTION"` or `"SANDBOX"` (`.xcode` maps to `"SANDBOX"` in `DEBUG`).
 private func subscriptionEnvironment(_ environment: AppStore.Environment) -> String? {
     switch environment {
     case .production:
@@ -63,6 +102,8 @@ private func subscriptionEnvironment(_ environment: AppStore.Environment) -> Str
     }
 }
 
+/// Determines the verified App Store payment environment from Apple's signed `AppTransaction.shared`.
+/// TestFlight builds are strictly required to run in `"SANDBOX"`.
 private func verifiedSubscriptionEnvironment() async throws -> String {
     let verification = try await AppTransaction.shared
     guard case .verified(let transaction) = verification else {
@@ -77,6 +118,9 @@ private func verifiedSubscriptionEnvironment() async throws -> String {
     return environment
 }
 
+/// Resolves the active payment environment and its source (`"appTransaction"` or `"development"`).
+/// In `DEBUG` builds, optionally falls back to `"SANDBOX"` when `AppTransaction.shared` is unavailable,
+/// without bypassing TestFlight environment mismatch errors.
 private func resolveEnvironment(allowDevelopmentFallback: Bool = false) async throws -> (environment: String, source: String) {
     do {
         return (try await verifiedSubscriptionEnvironment(), "appTransaction")
@@ -93,6 +137,7 @@ private func resolveEnvironment(allowDevelopmentFallback: Bool = false) async th
     }
 }
 
+/// Validates, trims, and deduplicates `productIDs` from JS while preserving the requested display order.
 private func parseProductIDs(_ body: [String: Any]) -> [String]? {
     guard let ids = body["productIDs"] as? [String], !ids.isEmpty else { return nil }
     let trimmed = ids.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -101,6 +146,7 @@ private func parseProductIDs(_ body: [String: Any]) -> [String]? {
     return trimmed.filter { seen.insert($0).inserted }
 }
 
+/// Serializes a verified StoreKit transaction and its Apple-signed JWS into the dictionary shape expected by JS.
 private func transactionPayload(_ transaction: StoreKit.Transaction, _ signed: String) -> [String: String] {
     [
         "id": String(transaction.id),
@@ -110,6 +156,9 @@ private func transactionPayload(_ transaction: StoreKit.Transaction, _ signed: S
     ]
 }
 
+/// Singleton `@MainActor` WebKit script-message handler bridging `rmtSubscriptions` to StoreKit 2.
+/// Tracks registered `WKWebView` instances weakly and uses `activeOperation` to prevent overlapping
+/// interactive prompts (`purchase` / `restore`).
 @MainActor
 @objc(RMTSubscriptions)
 private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply {
@@ -118,6 +167,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
     private var activeOperation = false
     private var updatesTask: Task<Void, Never>?
 
+    /// Attaches the `rmtSubscriptions` script message handler to a `WKWebView` once and starts
+    /// the background `Transaction.updates` stream.
     func register(_ webView: WKWebView) {
         guard !webViews.contains(webView) else { return }
         webViews.add(webView)
@@ -127,6 +178,9 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         startTransactionUpdates()
     }
 
+    /// Starts a long-lived background listener on `StoreKit.Transaction.updates` for delayed or
+    /// interrupted non-renewable purchases (e.g. Ask to Buy). Notifies JS via `publishTransactionHint()`
+    /// without finishing transactions locally.
     private func startTransactionUpdates() {
         guard updatesTask == nil else { return }
         updatesTask = Task { [weak self] in
@@ -138,6 +192,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         }
     }
 
+    /// Dispatches a `rmt-apple-transaction` DOM event to bundled `tauri://localhost` WebViews
+    /// so JS can run its silent recovery flow.
     private func publishTransactionHint() {
         let script = "window.dispatchEvent(new Event('rmt-apple-transaction'));"
         for webView in webViews.allObjects where isBundledSubscriptionURL(webView.url) {
@@ -145,6 +201,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         }
     }
 
+    /// Main WebKit entry point for `window.webkit.messageHandlers.rmtSubscriptions.postMessage(...)`.
+    /// Enforces main-frame bundled-origin checks and routes the 7 supported message types to StoreKit 2.
     func userContentController(
         _ userContentController: WKUserContentController,
         didReceive message: WKScriptMessage,
@@ -202,6 +260,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         }
     }
 
+    /// Cross-checks the device's StoreKit environment against the `allowedEnvironments` allowlist
+    /// supplied by JS (originally from `rmg-server`) before starting purchase, restore, or recovery.
     private func authorizeEnvironment(_ body: [String: Any]) async throws -> String {
         let resolved = try await resolveEnvironment(allowDevelopmentFallback: true)
         guard let allowed = body["allowedEnvironments"] as? [String], allowed.contains(resolved.environment) else {
@@ -210,6 +270,9 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         return resolved.environment
     }
 
+    /// Collects verified, matching-environment `.nonRenewable` transactions from `Transaction.unfinished`
+    /// (and `Transaction.currentEntitlements` when `includeEntitlements` is true), deduplicates by ID,
+    /// and sorts oldest-first so JS delivers them in purchase order.
     private func collectTransactions(
         includeEntitlements: Bool,
         requested: Set<String>,
@@ -240,6 +303,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
             .map(\.2)
     }
 
+    /// Queries Apple (`Product.products(for:)`) for the requested non-renewable product IDs and
+    /// returns localized titles, descriptions, and formatted prices in the requested order.
     private func fetchProducts(_ body: [String: Any], reply: @escaping SubscriptionReply) {
         guard let orderedIDs = parseProductIDs(body) else {
             replySubscriptionError("The configured App Store in-app purchases are unavailable.", code: 3, reply: reply)
@@ -265,6 +330,9 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         }
     }
 
+    /// Runs a serialized interactive purchase (`activeOperation` lock): verifies environment and product,
+    /// presents Apple's payment sheet, and replies with `purchased` (including signed JWS, deliberately
+    /// without calling `finish()`), `cancelled`, or `pending`.
     private func purchase(_ body: [String: Any], webView: WKWebView, reply: @escaping SubscriptionReply) {
         guard !activeOperation else {
             replySubscriptionError("An App Store purchase operation is already in progress.", code: 6, reply: reply)
@@ -312,6 +380,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         }
     }
 
+    /// Presents Apple's StoreKit payment sheet, binding to the active `UIWindowScene` on iOS 17+
+    /// and falling back to `product.purchase()` on iOS 16.
     private func presentPurchaseSheet(
         for product: Product,
         webView: WKWebView
@@ -322,6 +392,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         return try await product.purchase()
     }
 
+    /// Runs a serialized user-initiated restore (`activeOperation` lock): calls `AppStore.sync()`
+    /// (which may prompt for Apple ID) and returns both `unfinished` and `currentEntitlements` transactions.
     private func restore(_ body: [String: Any], reply: @escaping SubscriptionReply) {
         guard !activeOperation else {
             replySubscriptionError("An App Store purchase operation is already in progress.", code: 6, reply: reply)
@@ -349,6 +421,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         }
     }
 
+    /// Runs silent recovery (triggered on startup, sign-in, or `rmt-apple-transaction`): skips
+    /// `AppStore.sync()` so no Apple ID prompt appears, and returns only `Transaction.unfinished` items.
     private func recover(_ body: [String: Any], reply: @escaping SubscriptionReply) {
         guard let ids = parseProductIDs(body) else {
             replySubscriptionError("The configured App Store in-app purchases are unavailable.", code: 3, reply: reply)
@@ -369,6 +443,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
         }
     }
 
+    /// Marks the specified transaction IDs as finished (`transaction.finish()`) in StoreKit once
+    /// `rmg-server` has confirmed entitlement delivery.
     private func finish(_ body: [String: Any], reply: @escaping SubscriptionReply) {
         guard let ids = body["transactionIDs"] as? [String] else {
             reply(["status": "finished"], nil)
@@ -390,6 +466,8 @@ private final class RMTSubscriptions: NSObject, WKScriptMessageHandlerWithReply 
     }
 }
 
+/// App-defined StoreKit bridge errors under domain `RailMapToolkit.StoreKit` (codes 10–14).
+/// JS treats messages from this domain as user-safe rather than replacing them with a generic fallback.
 private enum SubscriptionError: Int, LocalizedError, CustomNSError {
     case unavailableProducts = 10
     case unverifiedEnvironment = 11
@@ -419,7 +497,8 @@ private enum SubscriptionError: Int, LocalizedError, CustomNSError {
     }
 }
 
-/// Rust calls this on the platform UI thread after receiving the live WKWebView.
+/// C-ABI entry point called by Rust (`tauri/src/apple_ios.rs`) on the platform UI thread
+/// after obtaining the live `WKWebView`, wiring it up to `RMTSubscriptions.shared`.
 @_cdecl("RMTRegisterSubscriptionsWebView")
 public func RMTRegisterSubscriptionsWebView(_ pointer: UnsafeMutableRawPointer?) {
     guard let pointer else { return }
