@@ -17,6 +17,7 @@ import { registerOnRMPSaveChange } from './util/local-storage-save';
 import { RMErrorBoundary, RMMantineProvider } from '@railmapgen/mantine-components';
 import { LoadingOverlay } from '@mantine/core';
 import { addRemoteNotification } from './redux/notification/notification-slice';
+import { installAppleSubscriptions } from './util/apple-subscriptions';
 import { registerSubscriptionRedemption } from './util/subscription-redemption';
 
 let root: Root;
@@ -52,6 +53,7 @@ rmgRuntime.ready().then(async () => {
     store.dispatch(fetchSubscription());
 
     registerSubscriptionRedemption(store);
+    installAppleSubscriptions(store);
     renderApp();
 
     // FIXME: Broadcast current theme to chakra UI apps. Do not remove until all apps are migrated.

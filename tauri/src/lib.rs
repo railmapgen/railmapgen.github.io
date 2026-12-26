@@ -82,6 +82,7 @@ pub fn run() {
                 tauri::WebviewWindowBuilder::from_config(app, &app.config().app.windows[0])?
                     .build()?;
             apple_ios::configure_viewport(&window)?;
+            apple_ios::register_subscriptions(&window)?;
         }
         #[cfg(desktop)]
         updater::spawn_check(app.handle().clone());
