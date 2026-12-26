@@ -1,4 +1,4 @@
-import { Button, useComputedColorScheme } from '@mantine/core';
+import { Button } from '@mantine/core';
 import { logger } from '@railmapgen/rmg-runtime';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +13,7 @@ import {
     restoreAppleSubscriptions,
 } from '../../util/apple-subscriptions';
 import type { PaidPlanInfo } from './redeem-modal';
-import { getGuideColors, getPrimaryButtonVars } from './redeem-modal-styles';
+import { guideColors, primaryButtonVars } from './redeem-modal-styles';
 
 interface ApplePurchaseSectionProps {
     opened: boolean;
@@ -25,9 +25,6 @@ interface ApplePurchaseSectionProps {
 const ApplePurchaseSection = (props: ApplePurchaseSectionProps) => {
     const { t } = useTranslation();
     const { opened, paidPlans, isMobile, onClose } = props;
-    const isDark = useComputedColorScheme('light') === 'dark';
-    const guideColors = getGuideColors(isDark);
-    const primaryButtonVars = getPrimaryButtonVars(isDark);
     const { isLoggedIn } = useRootSelector(state => state.account);
     const dispatch = useRootDispatch();
     const store = useRootStore();

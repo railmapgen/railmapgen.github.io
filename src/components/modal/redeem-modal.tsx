@@ -1,4 +1,4 @@
-import { Modal, Table, UnstyledButton, useComputedColorScheme } from '@mantine/core';
+import { Modal, Table, UnstyledButton } from '@mantine/core';
 import { useMediaQuery } from '@mantine/hooks';
 import rmgRuntime from '@railmapgen/rmg-runtime';
 import React from 'react';
@@ -7,7 +7,7 @@ import { LuRoute, LuSparkles } from 'react-icons/lu';
 import { MdCheck } from 'react-icons/md';
 import type { AppleSubscriptionPlan } from '../../util/apple-subscriptions';
 import ApplePurchaseSection from './apple-purchase-section';
-import { getGuideColors } from './redeem-modal-styles';
+import { guideColors } from './redeem-modal-styles';
 import WebRedemptionSection from './web-redemption-section';
 
 export interface PaidPlanInfo {
@@ -23,9 +23,6 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
     const { t } = useTranslation();
     const { opened, onClose } = props;
     const isAppStore = rmgRuntime.getInstance() === 'AppStore';
-    const isDark = useComputedColorScheme('light') === 'dark';
-    const ld = (light: string, dark: string) => (isDark ? dark : light);
-    const guideColors = getGuideColors(isDark);
 
     const [selectedPlan, setSelectedPlan] = React.useState(1);
     const isMobile = useMediaQuery('(max-width: 900px)', false, { getInitialValueInEffect: false });
@@ -42,16 +39,16 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
             name: t('SubscriptionGuide.free'),
             description: t('SubscriptionGuide.freeDescription'),
             tone: 'free',
-            color: ld('#697487', '#b5bdca'),
-            background: ld('#f5f7f9', '#282f3a'),
+            color: 'light-dark(#697487, #b5bdca)',
+            background: 'light-dark(#f5f7f9, #282f3a)',
             icon: <LuRoute size="100%" />,
         },
         {
             name: t('RMP_CLOUD_SHORT_NAME'),
             description: t('SubscriptionGuide.cloudDescription'),
             tone: 'cloud',
-            color: ld('#287451', '#91cfa9'),
-            background: `linear-gradient(145deg, ${ld('#f0faf5', '#243b32')}, ${ld('#d9f0e2', '#2b493a')})`,
+            color: 'light-dark(#287451, #91cfa9)',
+            background: 'linear-gradient(145deg, light-dark(#f0faf5, #243b32), light-dark(#d9f0e2, #2b493a))',
             icon: (
                 <img
                     src={`${import.meta.env.BASE_URL}images/subscriptions/shuppatsu_shinko.svg`}
@@ -66,8 +63,8 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
             name: t('RMP_EXPORT_SHORT_NAME'),
             description: t('SubscriptionGuide.exportDescription'),
             tone: 'export',
-            color: ld('#ac455b', '#e9a1b1'),
-            background: `linear-gradient(145deg, ${ld('#fff2f4', '#422c35')}, ${ld('#f9dfe4', '#54313c')})`,
+            color: 'light-dark(#ac455b, #e9a1b1)',
+            background: 'linear-gradient(145deg, light-dark(#fff2f4, #422c35), light-dark(#f9dfe4, #54313c))',
             icon: (
                 <img
                     src={`${import.meta.env.BASE_URL}images/subscriptions/ichido_teishi.svg`}
@@ -83,7 +80,7 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
             description: t('SubscriptionGuide.ultimateDescription'),
             tone: 'ultimate',
             color: guideColors.ultimate,
-            background: `linear-gradient(145deg, ${ld('#fff9ec', '#3d3526')}, ${ld('#f8e8c5', '#4d402b')})`,
+            background: 'linear-gradient(145deg, light-dark(#fff9ec, #3d3526), light-dark(#f8e8c5, #4d402b))',
             icon: <LuSparkles size="100%" />,
         },
     ];
@@ -308,7 +305,7 @@ const RedeemModal = (props: { opened: boolean; onClose: () => void }) => {
                                 key={plan.tone}
                                 data-selected={index === selectedPlan}
                                 style={{
-                                    background: plan.tone === 'ultimate' ? ld('#fdfaf3', '#2c2b28') : undefined,
+                                    background: plan.tone === 'ultimate' ? 'light-dark(#fdfaf3, #2c2b28)' : undefined,
                                     display: isMobile && index !== selectedPlan ? 'none' : undefined,
                                 }}
                             />

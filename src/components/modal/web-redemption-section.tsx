@@ -1,4 +1,4 @@
-import { Button, TextInput, UnstyledButton, useComputedColorScheme } from '@mantine/core';
+import { Button, TextInput, UnstyledButton } from '@mantine/core';
 import { useFocusWithin, useHover } from '@mantine/hooks';
 import rmgRuntime from '@railmapgen/rmg-runtime';
 import React from 'react';
@@ -10,7 +10,7 @@ import { addNotification } from '../../redux/notification/notification-slice';
 import { apiFetch } from '../../util/api';
 import { API_ENDPOINT } from '../../util/constants';
 import { SUBSCRIPTION_REDEEMED } from '../../util/subscription-redemption';
-import { getGuideColors, getPrimaryButtonVars } from './redeem-modal-styles';
+import { guideColors, primaryButtonVars } from './redeem-modal-styles';
 
 interface WebRedemptionSectionProps {
     isMobile: boolean;
@@ -22,10 +22,6 @@ const WebRedemptionSection = (props: WebRedemptionSectionProps) => {
     const { isMobile, onClose } = props;
     const { isLoggedIn, token } = useRootSelector(state => state.account);
     const dispatch = useRootDispatch();
-    const isDark = useComputedColorScheme('light') === 'dark';
-    const ld = (light: string, dark: string) => (isDark ? dark : light);
-    const guideColors = getGuideColors(isDark);
-    const primaryButtonVars = getPrimaryButtonVars(isDark);
 
     const [CDKey, setCDKey] = React.useState('');
     const [isRedeeming, setIsRedeeming] = React.useState(false);
@@ -105,8 +101,8 @@ const WebRedemptionSection = (props: WebRedemptionSectionProps) => {
                             width: 36,
                             height: 36,
                             borderRadius: 11,
-                            background: ld('#f2ecfc', '#352d48'),
-                            color: ld('#8660bc', '#b59add'),
+                            background: 'light-dark(#f2ecfc, #352d48)',
+                            color: 'light-dark(#8660bc, #b59add)',
                         }}
                     >
                         <img
@@ -178,8 +174,8 @@ const WebRedemptionSection = (props: WebRedemptionSectionProps) => {
                             width: 36,
                             height: 36,
                             borderRadius: 11,
-                            background: ld('#eaf3fc', '#26394d'),
-                            color: ld('#4a7eaf', '#98bde2'),
+                            background: 'light-dark(#eaf3fc, #26394d)',
+                            color: 'light-dark(#4a7eaf, #98bde2)',
                         }}
                     >
                         <MdGroups size={21} aria-hidden />
