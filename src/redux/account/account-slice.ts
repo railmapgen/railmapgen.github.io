@@ -32,6 +32,7 @@ export interface AccountState {
     id?: number;
     name?: string;
     email?: string;
+    analyticsId?: string;
     token?: string;
     expires?: string;
     refreshToken?: string;
@@ -46,6 +47,7 @@ const initialState: AccountState = {
     id: undefined,
     name: '',
     email: undefined,
+    analyticsId: undefined,
     token: undefined,
     expires: undefined,
     refreshToken: undefined,
@@ -59,6 +61,7 @@ export interface LoginInfo {
     id: number;
     name: string;
     email: string;
+    analyticsId?: string;
     token: string;
     expires: string;
     refreshToken: string;
@@ -110,13 +113,15 @@ export const fetchLogin = createAsyncThunk<{ error?: string; username?: string }
                 return { error: await loginRes.text(), username: undefined };
             }
             const {
-                user: { name: username, id: userId },
+                user: { name: username, id: userId, analyticsId },
                 tokens: {
                     access: { token, expires },
                     refresh: { token: refreshToken, expires: refreshExpires },
                 },
             } = (await loginRes.json()) as APILoginResponse;
-            dispatch(login({ id: userId, name: username, email, token, expires, refreshToken, refreshExpires }));
+            dispatch(
+                login({ id: userId, name: username, email, analyticsId, token, expires, refreshToken, refreshExpires })
+            );
 
             dispatch(fetchSubscription());
 
@@ -343,6 +348,7 @@ const accountSlice = createSlice({
             state.id = action.payload.id;
             state.name = action.payload.name;
             state.email = action.payload.email;
+            state.analyticsId = action.payload.analyticsId;
             state.token = action.payload.token;
             state.expires = action.payload.expires;
             state.refreshToken = action.payload.refreshToken;
@@ -357,6 +363,7 @@ const accountSlice = createSlice({
             state.id = undefined;
             state.name = undefined;
             state.email = undefined;
+            state.analyticsId = undefined;
             state.token = undefined;
             state.expires = undefined;
             state.refreshToken = undefined;

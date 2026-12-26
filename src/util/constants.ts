@@ -29,6 +29,14 @@ export enum Events {
     JOIN_ZULIP = 'JOIN_ZULIP',
     FOLLOW_BILIBILI = 'FOLLOW_BILIBILI',
     DOWNLOAD_FONT = 'DOWNLOAD_FONT',
+
+    ACCOUNT_REGISTER = 'ACCOUNT_REGISTER',
+    ACCOUNT_LOGIN = 'ACCOUNT_LOGIN',
+    SAVE_CLOUD_CREATE = 'SAVE_CLOUD_CREATE',
+    SAVE_CLOUD_SYNC_ERROR = 'SAVE_CLOUD_SYNC_ERROR',
+    REDEEM_MODAL_OPEN = 'REDEEM_MODAL_OPEN',
+    REDEEM_CHANNEL_CLICK = 'REDEEM_CHANNEL_CLICK',
+    REDEEM_RESULT = 'REDEEM_RESULT',
 }
 
 export const FRAME_ID_PREFIX = 'rmg-home:frame-';
@@ -62,7 +70,7 @@ export const API_URL = 'https://railmapgen.org/v1';
 type Timestamp = `${number}-${number}-${number}T${number}:${number}:${number}Z`;
 
 export interface APILoginResponse {
-    user: { id: number; name: string };
+    user: { id: number; name: string; analyticsId?: string };
     tokens: { access: { token: string; expires: Timestamp }; refresh: { token: string; expires: Timestamp } };
 }
 
