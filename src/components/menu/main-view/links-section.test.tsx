@@ -12,6 +12,8 @@ describe('Useful links', () => {
     });
 
     it.each([
+        { id: 'blog', name: 'Blog', url: '/rmt-blog/', isDesktop: true },
+        { id: 'blog', name: 'Blog', url: '/rmt-blog/', isDesktop: false },
         { id: 'tauri', name: 'Download desktop app', url: '/download/', isDesktop: true },
         { id: 'tauri', name: 'Download desktop app', url: '/download/', isDesktop: false },
         { id: 'privacy', name: 'Privacy', url: '/privacy/', isDesktop: true },

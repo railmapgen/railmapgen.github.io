@@ -151,7 +151,10 @@ export const assetEnablement: Record<string, AssetDetail> = {
     },
     blog: {
         name: 'Blog',
-        url: 'https://railmapgen.org/rmt-blog/',
+        // Use a same-origin relative path so the embedded blog shares @railmapgen/rmg-runtime
+        // language, colour mode, and nav-menu state across Org/GitHub/GitLab/localhost without
+        // duplicating blog locale routing in the portal.
+        url: '/rmt-blog/',
         assetType: 'link',
         allowedInstances: ['Org', 'GitHub', 'GitLab', 'localhost', 'unknown'],
     },
@@ -208,6 +211,7 @@ export const assetEnablement: Record<string, AssetDetail> = {
 
 export const tempAssets: Record<string, string> = {
     contributors: '/contributors/',
+    blog: assetEnablement.blog.url,
     tauri: assetEnablement.tauri.url,
     privacy: assetEnablement.privacy.url,
 };
