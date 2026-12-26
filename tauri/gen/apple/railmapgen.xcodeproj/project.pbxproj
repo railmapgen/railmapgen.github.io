@@ -1,0 +1,425 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		A10000010000000000000001 /* main.mm in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000001 /* main.mm */; };
+		A10000010000000000000004 /* AppleNative.swift in Sources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000004 /* AppleNative.swift */; };
+		A10000010000000000000010 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000010 /* Assets.xcassets */; };
+		A10000010000000000000011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A20000010000000000000011 /* PrivacyInfo.xcprivacy */; };
+		A10000010000000000000021 /* AudioToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000021 /* AudioToolbox.framework */; };
+		A10000010000000000000022 /* AVFoundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000022 /* AVFoundation.framework */; };
+		A10000010000000000000023 /* CoreGraphics.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000023 /* CoreGraphics.framework */; };
+		A10000010000000000000024 /* CoreMedia.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000024 /* CoreMedia.framework */; };
+		A10000010000000000000026 /* CoreVideo.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000026 /* CoreVideo.framework */; };
+		A10000010000000000000027 /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000027 /* Foundation.framework */; };
+		A10000010000000000000028 /* Metal.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000028 /* Metal.framework */; };
+		A10000010000000000000029 /* MetalKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A20000010000000000000029 /* MetalKit.framework */; };
+		A1000001000000000000002A /* QuartzCore.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000001000000000000002A /* QuartzCore.framework */; };
+		A1000001000000000000002B /* SafariServices.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000001000000000000002B /* SafariServices.framework */; };
+		A1000001000000000000002C /* Security.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000001000000000000002C /* Security.framework */; };
+		A1000001000000000000002D /* UIKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000001000000000000002D /* UIKit.framework */; };
+		A1000001000000000000002E /* VideoToolbox.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000001000000000000002E /* VideoToolbox.framework */; };
+		A1000001000000000000002F /* WebKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A2000001000000000000002F /* WebKit.framework */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		A20000010000000000000000 /* Rail Map Toolkit.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Rail Map Toolkit.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A20000010000000000000001 /* main.mm */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.cpp.objcpp; path = main.mm; sourceTree = "<group>"; };
+		A20000010000000000000004 /* AppleNative.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppleNative.swift; sourceTree = "<group>"; };
+		A20000010000000000000010 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		A20000010000000000000011 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		A20000010000000000000012 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		A20000010000000000000013 /* railmapgen_iOS.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = railmapgen_iOS.entitlements; sourceTree = "<group>"; };
+		A20000010000000000000021 /* AudioToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AudioToolbox.framework; path = System/Library/Frameworks/AudioToolbox.framework; sourceTree = SDKROOT; };
+		A20000010000000000000022 /* AVFoundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = AVFoundation.framework; path = System/Library/Frameworks/AVFoundation.framework; sourceTree = SDKROOT; };
+		A20000010000000000000023 /* CoreGraphics.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreGraphics.framework; path = System/Library/Frameworks/CoreGraphics.framework; sourceTree = SDKROOT; };
+		A20000010000000000000024 /* CoreMedia.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreMedia.framework; path = System/Library/Frameworks/CoreMedia.framework; sourceTree = SDKROOT; };
+		A20000010000000000000026 /* CoreVideo.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreVideo.framework; path = System/Library/Frameworks/CoreVideo.framework; sourceTree = SDKROOT; };
+		A20000010000000000000027 /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		A20000010000000000000028 /* Metal.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Metal.framework; path = System/Library/Frameworks/Metal.framework; sourceTree = SDKROOT; };
+		A20000010000000000000029 /* MetalKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = MetalKit.framework; path = System/Library/Frameworks/MetalKit.framework; sourceTree = SDKROOT; };
+		A2000001000000000000002A /* QuartzCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = QuartzCore.framework; path = System/Library/Frameworks/QuartzCore.framework; sourceTree = SDKROOT; };
+		A2000001000000000000002B /* SafariServices.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SafariServices.framework; path = System/Library/Frameworks/SafariServices.framework; sourceTree = SDKROOT; };
+		A2000001000000000000002C /* Security.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Security.framework; path = System/Library/Frameworks/Security.framework; sourceTree = SDKROOT; };
+		A2000001000000000000002D /* UIKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = UIKit.framework; path = System/Library/Frameworks/UIKit.framework; sourceTree = SDKROOT; };
+		A2000001000000000000002E /* VideoToolbox.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = VideoToolbox.framework; path = System/Library/Frameworks/VideoToolbox.framework; sourceTree = SDKROOT; };
+		A2000001000000000000002F /* WebKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WebKit.framework; path = System/Library/Frameworks/WebKit.framework; sourceTree = SDKROOT; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		A40000010000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000000021 /* AudioToolbox.framework in Frameworks */,
+				A10000010000000000000022 /* AVFoundation.framework in Frameworks */,
+				A10000010000000000000023 /* CoreGraphics.framework in Frameworks */,
+				A10000010000000000000024 /* CoreMedia.framework in Frameworks */,
+				A10000010000000000000026 /* CoreVideo.framework in Frameworks */,
+				A10000010000000000000027 /* Foundation.framework in Frameworks */,
+				A10000010000000000000028 /* Metal.framework in Frameworks */,
+				A10000010000000000000029 /* MetalKit.framework in Frameworks */,
+				A1000001000000000000002A /* QuartzCore.framework in Frameworks */,
+				A1000001000000000000002B /* SafariServices.framework in Frameworks */,
+				A1000001000000000000002C /* Security.framework in Frameworks */,
+				A1000001000000000000002D /* UIKit.framework in Frameworks */,
+				A1000001000000000000002E /* VideoToolbox.framework in Frameworks */,
+				A1000001000000000000002F /* WebKit.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		A30000010000000000000001 = {
+			isa = PBXGroup;
+			children = (
+				A30000010000000000000002 /* Sources */,
+				A20000010000000000000010 /* Assets.xcassets */,
+				A30000010000000000000004 /* railmapgen_iOS */,
+				A30000010000000000000005 /* Frameworks */,
+				A30000010000000000000006 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		A30000010000000000000002 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				A30000010000000000000003 /* railmapgen */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+		A30000010000000000000003 /* railmapgen */ = {
+			isa = PBXGroup;
+			children = (
+				A20000010000000000000004 /* AppleNative.swift */,
+				A20000010000000000000001 /* main.mm */,
+			);
+			path = railmapgen;
+			sourceTree = "<group>";
+		};
+		A30000010000000000000004 /* railmapgen_iOS */ = {
+			isa = PBXGroup;
+			children = (
+				A20000010000000000000012 /* Info.plist */,
+				A20000010000000000000011 /* PrivacyInfo.xcprivacy */,
+				A20000010000000000000013 /* railmapgen_iOS.entitlements */,
+			);
+			path = railmapgen_iOS;
+			sourceTree = "<group>";
+		};
+		A30000010000000000000005 /* Frameworks */ = {
+			isa = PBXGroup;
+			children = (
+				A20000010000000000000021 /* AudioToolbox.framework */,
+				A20000010000000000000022 /* AVFoundation.framework */,
+				A20000010000000000000023 /* CoreGraphics.framework */,
+				A20000010000000000000024 /* CoreMedia.framework */,
+				A20000010000000000000026 /* CoreVideo.framework */,
+				A20000010000000000000027 /* Foundation.framework */,
+				A20000010000000000000028 /* Metal.framework */,
+				A20000010000000000000029 /* MetalKit.framework */,
+				A2000001000000000000002A /* QuartzCore.framework */,
+				A2000001000000000000002B /* SafariServices.framework */,
+				A2000001000000000000002C /* Security.framework */,
+				A2000001000000000000002D /* UIKit.framework */,
+				A2000001000000000000002E /* VideoToolbox.framework */,
+				A2000001000000000000002F /* WebKit.framework */,
+			);
+			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		A30000010000000000000006 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				A20000010000000000000000 /* Rail Map Toolkit.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		A50000010000000000000001 /* railmapgen_iOS */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = A80000010000000000000002 /* Build configuration list for PBXNativeTarget "railmapgen_iOS" */;
+			buildPhases = (
+				A40000010000000000000001 /* Build Rust Code */,
+				A40000010000000000000002 /* Sources */,
+				A40000010000000000000003 /* Frameworks */,
+				A40000010000000000000004 /* Resources */,
+				A40000010000000000000005 /* Synchronize offline applications */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = railmapgen_iOS;
+			productName = "Rail Map Toolkit";
+			productReference = A20000010000000000000000 /* Rail Map Toolkit.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		A60000010000000000000001 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastSwiftUpdateCheck = 1600;
+				LastUpgradeCheck = 1600;
+			};
+			buildConfigurationList = A80000010000000000000001 /* Build configuration list for PBXProject "railmapgen" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				"zh-Hans",
+				"zh-Hant",
+				ja,
+				ko,
+			);
+			mainGroup = A30000010000000000000001;
+			productRefGroup = A30000010000000000000006 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				A50000010000000000000001 /* railmapgen_iOS */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		A40000010000000000000004 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000000010 /* Assets.xcassets in Resources */,
+				A10000010000000000000011 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		A40000010000000000000001 /* Build Rust Code */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust Code";
+			outputPaths = (
+				"$(SRCROOT)/Externals/x86_64/$(CONFIGURATION)/libapp.a",
+				"$(SRCROOT)/Externals/arm64/$(CONFIGURATION)/libapp.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nexport PATH=\"$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\nif ! command -v node >/dev/null 2>&1; then\n  for candidate in \"$HOME\"/.nvm/versions/node/*/bin \"$HOME/.volta/bin\" \"$HOME/.fnm/current/bin\" \"$HOME/.asdf/shims\"; do\n    if [ -x \"$candidate/node\" ]; then\n      export PATH=\"$candidate:$PATH\"\n      break\n    fi\n  done\nfi\nrmt_repository=$(CDPATH= cd -- \"$SRCROOT/../../..\" && pwd)\nforce_color_arg=\"\"\nif [ \"${FORCE_COLOR:-}\" = \"--force-color\" ]; then\n  force_color_arg=\"--force-color\"\nfi\nexec node \"$rmt_repository/node_modules/@tauri-apps/cli/tauri.js\" ios xcode-script -v --platform \"${PLATFORM_DISPLAY_NAME:?}\" --sdk-root \"${SDKROOT:?}\" --framework-search-paths \"${FRAMEWORK_SEARCH_PATHS:-}\" --header-search-paths \"${HEADER_SEARCH_PATHS:-}\" --gcc-preprocessor-definitions \"${GCC_PREPROCESSOR_DEFINITIONS:-}\" --configuration \"${CONFIGURATION:?}\" $force_color_arg ${ARCHS:?}\n";
+		};
+		A40000010000000000000005 /* Synchronize offline applications */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputPaths = (
+			);
+			name = "Synchronize offline applications";
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -eu\nif [ \"${TAURI_RMT_SKIP_IOS_RESOURCES:-0}\" = \"1\" ]; then\n  exit 0\nfi\nexport PATH=\"$HOME/.cargo/bin:/opt/homebrew/bin:/usr/local/bin:$PATH\"\nif ! command -v node >/dev/null 2>&1; then\n  for candidate in \"$HOME\"/.nvm/versions/node/*/bin \"$HOME/.volta/bin\" \"$HOME/.fnm/current/bin\" \"$HOME/.asdf/shims\"; do\n    if [ -x \"$candidate/node\" ]; then\n      export PATH=\"$candidate:$PATH\"\n      break\n    fi\n  done\nfi\nrmt_repository=$(CDPATH= cd -- \"$SRCROOT/../../..\" && pwd)\nexec node \"$rmt_repository/tauri/scripts/sync-ios-assets.mjs\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		A40000010000000000000002 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				A10000010000000000000001 /* main.mm in Sources */,
+				A10000010000000000000004 /* AppleNative.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		A70000010000000000000001 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = debug;
+		};
+		A70000010000000000000002 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				ONLY_ACTIVE_ARCH = NO;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = release;
+		};
+		A70000010000000000000003 /* debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = railmapgen_iOS/railmapgen_iOS.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_BITCODE = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				INFOPLIST_FILE = railmapgen_iOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SDKROOT)/usr/lib/swift",
+					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = (
+					"$(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION)",
+					"$(inherited)",
+					"$(SDKROOT)/usr/lib/swift",
+					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = (
+					"$(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION)",
+					"$(inherited)",
+					"$(SDKROOT)/usr/lib/swift",
+					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
+				);
+				MARKETING_VERSION = 3.2.51;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lapp",
+					"-lc++",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.railmapgen;
+				PRODUCT_NAME = "Rail Map Toolkit";
+				RMT_APPLE_CHANNEL = stable;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = debug;
+		};
+		A70000010000000000000004 /* release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ARCHS = "$(ARCHS_STANDARD)";
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = railmapgen_iOS/railmapgen_iOS.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = "";
+				ENABLE_BITCODE = NO;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				"EXCLUDED_ARCHS[sdk=iphoneos*]" = x86_64;
+				INFOPLIST_FILE = railmapgen_iOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				LIBRARY_SEARCH_PATHS = (
+					"$(inherited)",
+					"$(SDKROOT)/usr/lib/swift",
+					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=arm64]" = (
+					"$(PROJECT_DIR)/Externals/arm64/$(CONFIGURATION)",
+					"$(inherited)",
+					"$(SDKROOT)/usr/lib/swift",
+					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
+				);
+				"LIBRARY_SEARCH_PATHS[arch=x86_64]" = (
+					"$(PROJECT_DIR)/Externals/x86_64/$(CONFIGURATION)",
+					"$(inherited)",
+					"$(SDKROOT)/usr/lib/swift",
+					"$(DEVELOPER_DIR)/Toolchains/XcodeDefault.xctoolchain/usr/lib/swift/$(PLATFORM_NAME)",
+				);
+				MARKETING_VERSION = 3.2.51;
+				OTHER_LDFLAGS = (
+					"$(inherited)",
+					"-lapp",
+					"-lc++",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = org.railmapgen;
+				PRODUCT_NAME = "Rail Map Toolkit";
+				RMT_APPLE_CHANNEL = stable;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		A80000010000000000000001 /* Build configuration list for PBXProject "railmapgen" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A70000010000000000000001 /* debug */,
+				A70000010000000000000002 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+		A80000010000000000000002 /* Build configuration list for PBXNativeTarget "railmapgen_iOS" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A70000010000000000000003 /* debug */,
+				A70000010000000000000004 /* release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = A60000010000000000000001 /* Project object */;
+}

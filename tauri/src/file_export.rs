@@ -41,11 +41,11 @@ pub fn setup(app: &tauri::App) -> Result<(), Box<dyn std::error::Error>> {
 }
 
 fn ensure_platform_supported() -> Result<(), String> {
-    #[cfg(desktop)]
+    #[cfg(any(desktop, target_os = "ios"))]
     {
         Ok(())
     }
-    #[cfg(not(desktop))]
+    #[cfg(not(any(desktop, target_os = "ios")))]
     {
         Err("Native file export is not supported on this platform yet".to_string())
     }
@@ -221,8 +221,8 @@ async fn pick_save_destination(
 /// never overlap.
 ///
 /// Desktop moves or copies the staged file to the destination chosen with `tauri-plugin-dialog`;
-/// non-desktop targets will pass the staged file path to the OS share sheet (e.g. iOS
-/// `UIActivityViewController`). The staged directory is always removed via `Drop` afterwards.
+/// iOS passes the staged file path to `UIActivityViewController` via `apple_ios::present_export`.
+/// The staged directory is always removed via `Drop` afterwards.
 async fn present_file(
     window: &WebviewWindow,
     state: &ExportState,
@@ -240,7 +240,20 @@ async fn present_file(
             }
             Ok(())
         }
-        #[cfg(not(desktop))]
+        #[cfg(target_os = "ios")]
+        {
+            let (sender, mut receiver) = channel(1);
+            crate::apple_ios::present_export(window.clone(), file.path.clone(), move |result| {
+                let _ = sender.try_send(result);
+            })
+            .map_err(|error| error.to_string())?;
+            let _ = receiver
+                .recv()
+                .await
+                .ok_or("The sharing window closed unexpectedly")??;
+            Ok(())
+        }
+        #[cfg(not(any(desktop, target_os = "ios")))]
         {
             let _ = (window, &file);
             Err("Native file export is not supported on this platform yet".to_string())

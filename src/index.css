@@ -2,13 +2,17 @@
 @import '@railmapgen/mantine-components/styles.css';
 
 :root {
-    background-color: #FFFFFF;
+    --rmt-page-background: #ffffff;
+    --rmt-page-color: #000000;
+    color-scheme: var(--mantine-color-scheme, light dark);
+    background-color: var(--mantine-color-body, var(--rmt-page-background));
+    color: var(--mantine-color-text, var(--rmt-page-color));
 }
 
 @media (prefers-color-scheme: dark) {
     :root {
-        background-color: #242424;
-        color: white;
+        --rmt-page-background: #242424;
+        --rmt-page-color: #ffffff;
     }
 }
 
@@ -43,4 +47,11 @@ div#root {
 
 * {
     box-sizing: border-box;
+}
+
+.mantine-Modal-root:not([data-full-screen]) .mantine-Modal-inner {
+    padding-top: max(var(--modal-y-offset, 5dvh), env(safe-area-inset-top));
+    padding-right: max(var(--modal-x-offset, 5vw), env(safe-area-inset-right));
+    padding-bottom: max(var(--modal-y-offset, 5dvh), env(safe-area-inset-bottom));
+    padding-left: max(var(--modal-x-offset, 5vw), env(safe-area-inset-left));
 }

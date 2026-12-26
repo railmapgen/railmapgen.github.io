@@ -18,8 +18,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Test latest.json generator
-        run: node --test tauri/scripts/generate-tauri-latest-json.node-test.mjs
+      - name: Test Tauri scripts
+        run: |
+          node --test tauri/scripts/generate-tauri-latest-json.node-test.mjs
+          node --test tauri/scripts/prepare-ui.node-test.mjs
 
   cargo-check:
     strategy:

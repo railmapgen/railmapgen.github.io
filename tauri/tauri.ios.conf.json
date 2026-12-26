@@ -1,0 +1,21 @@
+{
+  "build": {
+    "frontendDist": []
+  },
+  "bundle": {
+    "iOS": {
+      "minimumSystemVersion": "16.0"
+    },
+    "resources": []
+  },
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "create": false,
+        "title": "Rail Map Toolkit",
+        "url": "index.html"
+      }
+    ]
+  }
+}
