@@ -91,6 +91,10 @@
         "rma": "为线路生成报站内容。适合把站点、换乘和方向信息整理成更像真实乘车体验的播报文案。",
         "rsg": "制作地铁站里的导视牌和指示信息。适合生成方向指引、站点信息牌，以及带有北京地铁视觉风格的展示内容。"
     },
+    "GitLabRetirementAlert": {
+        "title": "GitLab Pages 镜像即将停止服务",
+        "body": "GitLab Pages 镜像将在未来几个月内停止服务。由于不同域名间的本地数据不互通，请尽快导出并备份你保存在本网站的作品与存档，并切换至<official>官方网站</official>或 <github>GitHub Pages 镜像</github>继续使用。停止服务后，本网站将不再提供完整应用，仅保留本地数据的导出页面。"
+    },
     "Session expired.": "会话已过期。",
     "Please log in again.": "请再次登录。",
     "Error": "错误",

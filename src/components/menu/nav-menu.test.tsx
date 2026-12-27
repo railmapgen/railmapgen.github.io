@@ -1,4 +1,4 @@
-import rmgRuntime from '@railmapgen/rmg-runtime';
+import rmgRuntime, { RmgEnv } from '@railmapgen/rmg-runtime';
 import { act, cleanup, screen } from '@testing-library/react';
 import { userEvent } from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
@@ -127,5 +127,83 @@ describe('Temporary page navigation', () => {
         } else {
             expect(toggleNavMenuSpy).toHaveBeenCalledExactlyOnceWith(false);
         }
+    });
+});
+
+describe('GitLab retirement alert', () => {
+    afterEach(async () => {
+        cleanup();
+        vi.restoreAllMocks();
+        await i18n.changeLanguage('en');
+    });
+
+    it('Shows the retirement alert with official and GitHub links on PRD GitLab instance', () => {
+        vi.spyOn(rmgRuntime, 'getEnv').mockReturnValue(RmgEnv.PRD);
+        vi.spyOn(rmgRuntime, 'getInstance').mockReturnValue('GitLab');
+        render(
+            <MemoryRouter>
+                <NavMenu />
+            </MemoryRouter>,
+            { store: createTestStore() }
+        );
+
+        expect(screen.getByText('GitLab Pages mirror is retiring soon')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: 'official website' })).toHaveAttribute(
+            'href',
+            'https://railmapgen.org'
+        );
+        expect(screen.getByRole('link', { name: 'GitHub Pages mirror' })).toHaveAttribute(
+            'href',
+            'https://railmapgen.github.io'
+        );
+        expect(screen.queryByText("You're currently viewing a testing environment.")).not.toBeInTheDocument();
+    });
+
+    it.each(['GitHub', 'Org', 'Tauri'] as const)('Hides the retirement alert on PRD %s instance', instance => {
+        vi.spyOn(rmgRuntime, 'getEnv').mockReturnValue(RmgEnv.PRD);
+        vi.spyOn(rmgRuntime, 'getInstance').mockReturnValue(instance);
+        render(
+            <MemoryRouter>
+                <NavMenu />
+            </MemoryRouter>,
+            { store: createTestStore() }
+        );
+
+        expect(screen.queryByText('GitLab Pages mirror is retiring soon')).not.toBeInTheDocument();
+    });
+
+    it('Hides the retirement alert on UAT GitHub instance while showing testing environment alert', () => {
+        vi.spyOn(rmgRuntime, 'getEnv').mockReturnValue(RmgEnv.UAT);
+        vi.spyOn(rmgRuntime, 'getInstance').mockReturnValue('GitHub');
+        render(
+            <MemoryRouter>
+                <NavMenu />
+            </MemoryRouter>,
+            { store: createTestStore() }
+        );
+
+        expect(screen.getByText(/You're currently viewing a testing environment\./)).toBeInTheDocument();
+        expect(screen.queryByText('GitLab Pages mirror is retiring soon')).not.toBeInTheDocument();
+    });
+
+    it('Renders localized zh-Hans copy', async () => {
+        vi.spyOn(rmgRuntime, 'getEnv').mockReturnValue(RmgEnv.PRD);
+        vi.spyOn(rmgRuntime, 'getInstance').mockReturnValue('GitLab');
+        await act(async () => {
+            await i18n.changeLanguage('zh-Hans');
+        });
+        render(
+            <MemoryRouter>
+                <NavMenu />
+            </MemoryRouter>,
+            { store: createTestStore() }
+        );
+
+        expect(screen.getByText('GitLab Pages 镜像即将停止服务')).toBeInTheDocument();
+        expect(screen.getByRole('link', { name: '官方网站' })).toHaveAttribute('href', 'https://railmapgen.org');
+        expect(screen.getByRole('link', { name: 'GitHub Pages 镜像' })).toHaveAttribute(
+            'href',
+            'https://railmapgen.github.io'
+        );
     });
 });

@@ -3,7 +3,7 @@ import { RMEnvBadge, RMWindowHeader } from '@railmapgen/mantine-components';
 import rmgRuntime from '@railmapgen/rmg-runtime';
 import clsx from 'clsx';
 import { ComponentProps, ReactNode, useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Trans, useTranslation } from 'react-i18next';
 import {
     MdOutlineApps,
     MdOutlineBuild,
@@ -49,6 +49,8 @@ export default function NavMenu() {
         (rmgRuntime.getInstance() === 'GitLab' ? 'https://railmapgen.gitlab.io/' : 'https://railmapgen.github.io/') +
         '?' +
         searchParams.toString();
+    const isNonPrdEnv = rmgRuntime.getEnv() !== 'PRD';
+    const showGitLabRetirementAlert = rmgRuntime.getInstance() === 'GitLab';
 
     useEffect(() => {
         if (!isLoggedIn) return;
@@ -101,12 +103,45 @@ export default function NavMenu() {
 
                 <Divider />
 
-                {rmgRuntime.getEnv() !== 'PRD' && (
+                {isNonPrdEnv && (
                     <Alert color="yellow" icon={<MdWarning />} className={classes.alert}>
                         {t("You're currently viewing a testing environment.")}{' '}
                         <Anchor size="sm" href={prdUrl} target="_blank">
                             {t('Back to production environment')}
                         </Anchor>
+                    </Alert>
+                )}
+
+                {isNonPrdEnv && showGitLabRetirementAlert && <Divider />}
+
+                {showGitLabRetirementAlert && (
+                    <Alert
+                        color="yellow"
+                        icon={<MdWarning />}
+                        title={t('GitLabRetirementAlert.title')}
+                        className={classes.alert}
+                    >
+                        <Trans
+                            i18nKey="GitLabRetirementAlert.body"
+                            components={{
+                                official: (
+                                    <Anchor
+                                        size="sm"
+                                        href="https://railmapgen.org"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    />
+                                ),
+                                github: (
+                                    <Anchor
+                                        size="sm"
+                                        href="https://railmapgen.github.io"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                    />
+                                ),
+                            }}
+                        />
                     </Alert>
                 )}
 

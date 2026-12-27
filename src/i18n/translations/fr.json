@@ -91,6 +91,10 @@
         "rma": "Générez des annonces de station pour une ligne. Idéal pour organiser les informations de station, de correspondance et de direction en annonces proches d'un trajet réel.",
         "rsg": "Créez des panneaux de signalétique et des indications directionnelles pour les stations de métro. Idéal pour produire des panneaux d'orientation, des tableaux d'information de station et des affichages dans le style visuel du métro de Pékin."
     },
+    "GitLabRetirementAlert": {
+        "title": "Le miroir GitLab Pages sera bientôt retiré",
+        "body": "Le miroir GitLab Pages sera retiré au cours des prochains mois. Les données locales n'étant pas partagées entre différents domaines, veuillez exporter et sauvegarder vos sauvegardes locales dès que possible, puis passer au <official>site officiel</official> ou au <github>miroir GitHub Pages</github> pour continuer à utiliser Boîte à outils de plans ferroviaires. Une fois retiré, ce site web n'hébergera plus les applications complètes et ne proposera qu'une page d'exportation de vos données locales."
+    },
     "Session expired.": "Session expirée.",
     "Please log in again.": "Veuillez vous reconnecter.",
     "Error": "Erreur",
