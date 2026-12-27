@@ -50,7 +50,7 @@ export default function NavMenu() {
         '?' +
         searchParams.toString();
     const isNonPrdEnv = rmgRuntime.getEnv() !== 'PRD';
-    const showGitLabRetirementAlert = rmgRuntime.getInstance() === 'GitLab' || isNonPrdEnv;
+    const showGitLabRetirementAlert = rmgRuntime.getInstance() === 'GitLab';
 
     useEffect(() => {
         if (!isLoggedIn) return;

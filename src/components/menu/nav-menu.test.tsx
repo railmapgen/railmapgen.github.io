@@ -159,7 +159,7 @@ describe('GitLab retirement alert', () => {
         expect(screen.queryByText("You're currently viewing a testing environment.")).not.toBeInTheDocument();
     });
 
-    it.each(['GitHub', 'Org'] as const)('Hides the retirement alert on PRD %s instance', instance => {
+    it.each(['GitHub', 'Org', 'Tauri'] as const)('Hides the retirement alert on PRD %s instance', instance => {
         vi.spyOn(rmgRuntime, 'getEnv').mockReturnValue(RmgEnv.PRD);
         vi.spyOn(rmgRuntime, 'getInstance').mockReturnValue(instance);
         render(
@@ -172,7 +172,7 @@ describe('GitLab retirement alert', () => {
         expect(screen.queryByText('GitLab Pages mirror is retiring soon')).not.toBeInTheDocument();
     });
 
-    it('Shows the retirement alert on UAT GitHub instance for preview', () => {
+    it('Hides the retirement alert on UAT GitHub instance while showing testing environment alert', () => {
         vi.spyOn(rmgRuntime, 'getEnv').mockReturnValue(RmgEnv.UAT);
         vi.spyOn(rmgRuntime, 'getInstance').mockReturnValue('GitHub');
         render(
@@ -183,7 +183,7 @@ describe('GitLab retirement alert', () => {
         );
 
         expect(screen.getByText(/You're currently viewing a testing environment\./)).toBeInTheDocument();
-        expect(screen.getByText('GitLab Pages mirror is retiring soon')).toBeInTheDocument();
+        expect(screen.queryByText('GitLab Pages mirror is retiring soon')).not.toBeInTheDocument();
     });
 
     it('Renders localized zh-Hans copy', async () => {
