@@ -2,8 +2,8 @@ import { APISaveInfo } from './constants';
 import { decideSyncAction, resolveBoundSaveId } from './rmp-sync';
 
 const saves: APISaveInfo[] = [
-    { id: 5, index: 'five', hash: 'hash-5', lastUpdateAt: '2025-01-01T00:00:00Z' },
-    { id: 4, index: 'four', hash: 'hash-4', lastUpdateAt: '2025-01-01T00:00:00Z' },
+    { id: 5, index: 'five', hash: 'hash-5', lastUpdateAt: '2025-01-01T00:00:00Z', intro: '' },
+    { id: 4, index: 'four', hash: 'hash-4', lastUpdateAt: '2025-01-01T00:00:00Z', intro: '' },
 ];
 
 describe('rmp-sync', () => {

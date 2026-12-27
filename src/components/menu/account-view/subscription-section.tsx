@@ -1,5 +1,6 @@
 import { Alert, Button, Card, List, Stack, Text, Title } from '@mantine/core';
 import { RMSection, RMSectionBody, RMSectionHeader } from '@railmapgen/mantine-components';
+import rmgRuntime from '@railmapgen/rmg-runtime';
 import { useTranslation } from 'react-i18next';
 import { MdWarning } from 'react-icons/md';
 import { useRootDispatch, useRootSelector } from '../../../redux';
@@ -44,7 +45,9 @@ const SubscriptionSection = () => {
                                 <List.Item>{t('Unlimited parallel lines')}</List.Item>
                                 <List.Item>{t('Random station names')}</List.Item>
                                 <List.Item>{t('Export super large images')}</List.Item>
-                                <List.Item>{t('Share saves with others')}</List.Item>
+                                {rmgRuntime.getInstance() !== 'AppStore' && (
+                                    <List.Item>{t('Showcase saves in the gallery')}</List.Item>
+                                )}
                                 <List.Item>{t('Sync 50 images')}</List.Item>
                             </List>
 

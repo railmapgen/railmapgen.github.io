@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { TextInput, Text, ActionIcon, Group, useMantineTheme } from '@mantine/core';
+import { Textarea, TextInput, Text, ActionIcon, Group, useMantineTheme } from '@mantine/core';
 import { MdOutlineDriveFileRenameOutline } from 'react-icons/md';
 
 interface InlineEditProps {
@@ -10,6 +10,8 @@ interface InlineEditProps {
     textInputWidth?: string;
     placeholder?: string;
     emptyPlaceholder?: string;
+    multiline?: boolean;
+    maxLength?: number;
 }
 
 function InlineEdit(props: InlineEditProps) {
@@ -21,20 +23,31 @@ function InlineEdit(props: InlineEditProps) {
         textInputWidth,
         placeholder = '...',
         emptyPlaceholder = '(empty)',
+        multiline = false,
+        maxLength,
     } = props;
     const theme = useMantineTheme();
     const [isEditing, setIsEditing] = useState(false);
     const [value, setValue] = useState(initialValue);
     const inputRef = useRef<HTMLInputElement>(null);
+    const textareaRef = useRef<HTMLTextAreaElement>(null);
     const [initialValueOnEdit, setInitialValueOnEdit] = useState(''); // Store the initial value when editing starts, used for cancellation
+
+    useEffect(() => {
+        if (!isEditing) {
+            setValue(initialValue);
+        }
+    }, [initialValue, isEditing]);
 
     // Effect: When entering edit mode, automatically focus the input field and select all text
     useEffect(() => {
-        if (isEditing && inputRef.current) {
-            inputRef.current.focus();
-            inputRef.current.select(); // Select the current text for easy replacement
+        if (!isEditing) return;
+        const activeElement = multiline ? textareaRef.current : inputRef.current;
+        if (activeElement) {
+            activeElement.focus();
+            activeElement.select();
         }
-    }, [isEditing]);
+    }, [isEditing, multiline]);
 
     const handleEditClick = () => {
         setInitialValueOnEdit(value); // Record the current value for potential cancellation
@@ -55,13 +68,11 @@ function InlineEdit(props: InlineEditProps) {
         setIsEditing(false);
     };
 
-    // Input field content change
-    const handleChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const handleChange = (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
         setValue(event.currentTarget.value);
     };
 
-    // Listen for keyboard events (Enter, Escape)
-    const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
+    const handleInputKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
         if (event.key === 'Enter') {
             handleSave();
         } else if (event.key === 'Escape') {
@@ -69,28 +80,49 @@ function InlineEdit(props: InlineEditProps) {
         }
     };
 
-    // Save on blur (clicking outside)
+    const handleTextareaKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+            event.preventDefault();
+            handleSave();
+        } else if (event.key === 'Escape') {
+            event.preventDefault();
+            handleCancel();
+        }
+    };
+
     const handleBlur = () => {
-        // To avoid conflicts with potential button clicks (like Check/X buttons below), a slight delay might be needed
-        // However, if only relying on Enter and Blur, save directly
-        // Note: If there are other interactive elements next to TextInput, more complex logic checking relatedTarget is needed
         handleSave();
     };
 
     if (isEditing) {
-        // Edit mode: Display TextInput and potential Save/Cancel buttons
+        if (multiline) {
+            return (
+                <Textarea
+                    ref={textareaRef}
+                    value={value}
+                    onChange={handleChange}
+                    onKeyDown={handleTextareaKeyDown}
+                    onBlur={handleBlur}
+                    placeholder={placeholder}
+                    autosize
+                    minRows={2}
+                    maxRows={6}
+                    maxLength={maxLength}
+                    style={{ width: '100%' }}
+                    styles={{ input: { fontWeight } }}
+                />
+            );
+        }
         return (
             <Group gap="xs" wrap="nowrap" style={{ width: textInputWidth }}>
                 <TextInput
                     ref={inputRef}
                     value={value}
                     onChange={handleChange}
-                    onKeyDown={handleKeyDown}
+                    onKeyDown={handleInputKeyDown}
                     onBlur={handleBlur}
                     placeholder={placeholder}
                     styles={{ input: { fontWeight } }}
-                    // variant="unstyled" // Can make the input look more like text, use as needed
-                    // autoFocus // Mantine's autoFocus property
                 />
             </Group>
         );
