@@ -98,6 +98,11 @@
         "rsg": "Create wayfinding signs and directional information for metro stations. Good for generating directions, station information boards, and display content with the Beijing Subway visual style."
     },
 
+    "GitLabRetirementAlert": {
+        "title": "GitLab Pages mirror is retiring soon",
+        "body": "The GitLab Pages mirror will be retired within the next few months. Because local data is not shared across domains, please export and back up your saves as soon as possible, and switch to the <official>official website</official> or the <github>GitHub Pages mirror</github> to continue using Rail Map Toolkit. Once retired, this site will no longer host the full applications and will only provide an export page for your local data."
+    },
+
     "Expand": "Expand",
     "Collapse": "Collapse"
 }

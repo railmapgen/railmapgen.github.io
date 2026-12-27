@@ -91,6 +91,10 @@
         "rma": "Genera anuncios de estación para una línea. Ideal para organizar información de estaciones, transbordos y direcciones en locuciones cercanas a un viaje real.",
         "rsg": "Crea señales de orientación e información direccional para estaciones de metro. Ideal para generar indicaciones de dirección, paneles informativos de estación y contenidos con el estilo visual del Metro de Pekín."
     },
+    "GitLabRetirementAlert": {
+        "title": "La réplica de GitLab Pages se retirará pronto",
+        "body": "La réplica de GitLab Pages se retirará en los próximos meses. Dado que los datos locales no se comparten entre dominios, exporta y haz una copia de seguridad de tus guardados locales lo antes posible y cambia al <official>sitio web oficial</official> o a la <github>réplica de GitHub Pages</github> para seguir usando Kit de planos ferroviarios. Una vez retirada, este sitio web dejará de alojar las aplicaciones completas y solo ofrecerá una página para exportar tus datos locales."
+    },
     "Session expired.": "La sesión ha caducado.",
     "Please log in again.": "Vuelve a iniciar sesión.",
     "Error": "Error",
