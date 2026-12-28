@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Card, Group, Text, Title } from '@mantine/core';
 import { RMSection, RMSectionBody, RMSectionHeader } from '@railmapgen/mantine-components';
-import { logger } from '@railmapgen/rmg-runtime';
+import rmgRuntime, { logger } from '@railmapgen/rmg-runtime';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdDeleteOutline, MdOutlineShare, MdOutlineSync, MdOutlineSyncAlt } from 'react-icons/md';
@@ -9,7 +9,7 @@ import { fetchSaveList, logout, syncAfterLogin } from '../../../redux/account/ac
 import { addNotification } from '../../../redux/notification/notification-slice';
 import { clearBaseSync, setBaseSync } from '../../../redux/rmp-save/rmp-save-slice';
 import { apiFetch } from '../../../util/api';
-import { API_ENDPOINT, APISaveList, SAVE_KEY } from '../../../util/constants';
+import { API_ENDPOINT, APISaveList, Events, SAVE_KEY } from '../../../util/constants';
 import { getRMPSave, notifyRMPSaveChange, setRMPSave } from '../../../util/local-storage-save';
 import { getRandomCityName } from '../../../util/random-save-name';
 import { resolveBoundSaveId } from '../../../util/rmp-sync';
@@ -81,13 +81,22 @@ const SavesSection = () => {
                 token
             );
             if (rep.status === 401) {
+                if (rmgRuntime.isAllowAnalytics()) {
+                    rmgRuntime.event(Events.SAVE_CLOUD_SYNC_ERROR, { reason: 'http_401' });
+                }
                 showErrorToast(t('Login status expired.'));
                 dispatch(logout());
                 return;
             }
             if (rep.status !== 200) {
+                if (rmgRuntime.isAllowAnalytics()) {
+                    rmgRuntime.event(Events.SAVE_CLOUD_SYNC_ERROR, { reason: `http_${rep.status}` });
+                }
                 showErrorToast(await rep.text());
                 return;
+            }
+            if (rmgRuntime.isAllowAnalytics()) {
+                rmgRuntime.event(Events.SAVE_CLOUD_CREATE, { saveCount: (saveList?.length ?? 0) + 1 });
             }
 
             const savesRep = await dispatch(fetchSaveList());
@@ -98,6 +107,9 @@ const SavesSection = () => {
                 }
             }
         } catch (e) {
+            if (rmgRuntime.isAllowAnalytics()) {
+                rmgRuntime.event(Events.SAVE_CLOUD_SYNC_ERROR, { reason: 'network_error' });
+            }
             showErrorToast((e as Error).message);
         }
     };
@@ -115,6 +127,9 @@ const SavesSection = () => {
 
             const rep = await dispatch(syncAfterLogin());
             if (rep.meta.requestStatus === 'rejected' && rep.payload) {
+                if (rmgRuntime.isAllowAnalytics()) {
+                    rmgRuntime.event(Events.SAVE_CLOUD_SYNC_ERROR, { reason: 'sync_rejected' });
+                }
                 showErrorToast(String(rep.payload));
             }
             setSyncButtonIsLoading(undefined);
@@ -125,12 +140,18 @@ const SavesSection = () => {
         const saveInfo = saveList.find(save => save.id === saveId);
         const rep = await apiFetch(API_ENDPOINT.SAVES + '/' + saveId, {}, token);
         if (rep.status === 401) {
+            if (rmgRuntime.isAllowAnalytics()) {
+                rmgRuntime.event(Events.SAVE_CLOUD_SYNC_ERROR, { reason: 'http_401' });
+            }
             showErrorToast(t('Login status expired.'));
             setSyncButtonIsLoading(undefined);
             dispatch(logout());
             return;
         }
         if (rep.status !== 200) {
+            if (rmgRuntime.isAllowAnalytics()) {
+                rmgRuntime.event(Events.SAVE_CLOUD_SYNC_ERROR, { reason: `http_${rep.status}` });
+            }
             showErrorToast(await rep.text());
             setSyncButtonIsLoading(undefined);
             return;
