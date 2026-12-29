@@ -104,5 +104,19 @@
     },
 
     "Expand": "Expand",
-    "Collapse": "Collapse"
+    "Collapse": "Collapse",
+    "Copied": "Copied",
+    "Cancel": "Cancel",
+    "Showcase saves in the gallery": "Showcase saves in the gallery",
+    "Add an introduction...": "Add an introduction...",
+    "No introduction": "No introduction",
+    "Publish to gallery": "Publish to gallery",
+    "Requires RMP_EXPORT subscription": "Requires RMP_EXPORT subscription",
+    "Subscription expired, hidden from gallery": "Subscription expired, hidden from gallery",
+    "Copy gallery link": "Copy gallery link",
+    "Before publishing this save to the gallery, please note:": "Before publishing this save to the gallery, please note:",
+    "Anyone can load and copy this save.": "Anyone can load and copy this save.",
+    "Your author nickname will be shown publicly.": "Your author nickname will be shown publicly.",
+    "Content must follow community rules and may be removed if it violates them.": "Content must follow community rules and may be removed if it violates them.",
+    "Publish": "Publish"
 }

@@ -5,7 +5,11 @@ import { login, logout } from '../redux/account/account-slice';
 import { setAccountPage, setIsPrimary, setMenuView, terminateSession } from '../redux/app/app-slice';
 import { createTestStore, render } from '../test-utils';
 import { FRAME_ID_PREFIX } from './constants';
-import { registerSubscriptionRedemption } from './subscription-redemption';
+import {
+    OPEN_ACCOUNT_SAVES,
+    OPEN_SUBSCRIPTION_REDEMPTION,
+    registerSubscriptionRedemption,
+} from './subscription-redemption';
 
 const loginInfo = {
     id: 42,
@@ -19,11 +23,13 @@ const loginInfo = {
 
 describe('subscription redemption entry', () => {
     let request: (data: unknown, frameId?: string) => void;
+    let openAccountSaves: (data: unknown, frameId?: string) => void;
     let frame: HTMLIFrameElement;
 
     beforeEach(() => {
         vi.spyOn(rmgRuntime, 'onMessage').mockImplementation((event, callback) => {
-            if (event === 'OPEN_SUBSCRIPTION_REDEMPTION') request = callback;
+            if (event === OPEN_SUBSCRIPTION_REDEMPTION) request = callback;
+            if (event === OPEN_ACCOUNT_SAVES) openAccountSaves = callback;
         });
         vi.spyOn(rmgRuntime, 'toggleNavMenu').mockImplementation(() => {});
         frame = document.createElement('iframe');
@@ -117,6 +123,38 @@ describe('subscription redemption entry', () => {
         else store.dispatch(terminateSession());
         const before = store.getState();
         request(undefined, frame.id);
+        expect(store.getState()).toBe(before);
+        expect(rmgRuntime.toggleNavMenu).not.toHaveBeenCalled();
+    });
+
+    it('opens account saves view without opening redeem modal or requiring a matching frameId', () => {
+        const store = setup(true);
+        store.dispatch(setAccountPage('register'));
+        act(() => openAccountSaves(undefined));
+        expect(store.getState().app).toMatchObject({
+            isShowMenu: true,
+            menuView: 'account',
+            accountPage: 'login',
+            isRedeemModalOpen: false,
+        });
+        expect(rmgRuntime.toggleNavMenu).toHaveBeenCalledExactlyOnceWith(true);
+
+        store.dispatch(setMenuView('apps'));
+        act(() => openAccountSaves(undefined, FRAME_ID_PREFIX + 'nested-gallery'));
+        expect(store.getState().app).toMatchObject({
+            isShowMenu: true,
+            menuView: 'account',
+            accountPage: 'login',
+            isRedeemModalOpen: false,
+        });
+    });
+
+    it.each(['secondary', 'terminated'])('ignores OPEN_ACCOUNT_SAVES on a %s RMT instance', state => {
+        const store = setup(true);
+        if (state === 'secondary') store.dispatch(setIsPrimary(false));
+        else store.dispatch(terminateSession());
+        const before = store.getState();
+        openAccountSaves(undefined);
         expect(store.getState()).toBe(before);
         expect(rmgRuntime.toggleNavMenu).not.toHaveBeenCalled();
     });

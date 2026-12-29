@@ -71,9 +71,9 @@ export interface APISaveInfo {
     id: number;
     hash: string;
     lastUpdateAt: Timestamp;
+    intro: string;
     share?: {
         s: string;
-        validUntil: Timestamp | null;
     };
 }
 

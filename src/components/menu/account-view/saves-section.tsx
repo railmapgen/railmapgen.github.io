@@ -1,9 +1,23 @@
-import { ActionIcon, Button, Card, Group, Text, Title } from '@mantine/core';
+import {
+    ActionIcon,
+    Box,
+    Button,
+    Card,
+    CopyButton,
+    Group,
+    List,
+    Modal,
+    Stack,
+    Switch,
+    Text,
+    Title,
+    Tooltip,
+} from '@mantine/core';
 import { RMSection, RMSectionBody, RMSectionHeader } from '@railmapgen/mantine-components';
-import { logger } from '@railmapgen/rmg-runtime';
+import rmgRuntime, { logger } from '@railmapgen/rmg-runtime';
 import React from 'react';
 import { useTranslation } from 'react-i18next';
-import { MdDeleteOutline, MdOutlineShare, MdOutlineSync, MdOutlineSyncAlt } from 'react-icons/md';
+import { MdCheck, MdContentCopy, MdDeleteOutline, MdOutlineSync, MdOutlineSyncAlt } from 'react-icons/md';
 import { useRootDispatch, useRootSelector } from '../../../redux';
 import { fetchSaveList, logout, syncAfterLogin } from '../../../redux/account/account-slice';
 import { addNotification } from '../../../redux/notification/notification-slice';
@@ -14,7 +28,6 @@ import { getRMPSave, notifyRMPSaveChange, setRMPSave } from '../../../util/local
 import { getRandomCityName } from '../../../util/random-save-name';
 import { resolveBoundSaveId } from '../../../util/rmp-sync';
 import InlineEdit from '../../common/inline-edit';
-import ShareModal from './share-modal';
 
 const MAXIMUM_FREE_SAVE = 1;
 const MAXIMUM_SAVE = 100;
@@ -48,10 +61,16 @@ const SavesSection = () => {
     const isUpdateDisabled = (saveId: number) =>
         !activeSubscriptions.RMP_CLOUD && saveId !== firstSaveIdIfSubscriptionIsExpired;
 
+    const isAppStore = rmgRuntime.getInstance() === 'AppStore';
+    const galleryOrigin =
+        rmgRuntime.isTauri() || !/^https?:$/.test(window.location.protocol)
+            ? 'https://railmapgen.org'
+            : window.location.origin;
+
     const [syncButtonIsLoading, setSyncButtonIsLoading] = React.useState(undefined as number | undefined);
     const [deleteButtonIsLoading, setDeleteButtonIsLoading] = React.useState(undefined as number | undefined);
-    const [shareModalOpened, setShareModalOpened] = React.useState(false);
-    const [shareSaveID, setShareSaveID] = React.useState<number | undefined>(undefined);
+    const [publishConfirmSaveId, setPublishConfirmSaveId] = React.useState<number | undefined>(undefined);
+    const [publishLoadingSaveId, setPublishLoadingSaveId] = React.useState<number | undefined>(undefined);
 
     const showErrorToast = (msg: string) =>
         dispatch(
@@ -205,28 +224,66 @@ const SavesSection = () => {
         setDeleteButtonIsLoading(undefined);
     };
 
-    const handleEditSaveName = async (saveId: number, newName: string) => {
-        if (!isLoggedIn || !saveId || !token) return;
-        const rep = await apiFetch(
-            `${API_ENDPOINT.SAVES}/${saveId}/metadata`,
-            { method: 'PATCH', body: JSON.stringify({ index: newName }) },
-            token
-        );
-        if (rep.status === 401) {
-            showErrorToast(t('Login status expired.'));
-            dispatch(logout());
-            return;
+    const mutateSave = async (
+        endpoint: string,
+        init: RequestInit,
+        expectedStatuses: number[] = [200]
+    ): Promise<boolean> => {
+        if (!isLoggedIn || !token) return false;
+        try {
+            const rep = await apiFetch(endpoint, init, token);
+            if (rep.status === 401) {
+                showErrorToast(t('Login status expired.'));
+                dispatch(logout());
+                return false;
+            }
+            if (!expectedStatuses.includes(rep.status)) {
+                showErrorToast(await rep.text());
+                return false;
+            }
+            dispatch(fetchSaveList());
+            return true;
+        } catch (e) {
+            showErrorToast((e as Error).message);
+            return false;
         }
-        if (rep.status !== 200) {
-            showErrorToast(await rep.text());
-            return;
-        }
-        dispatch(fetchSaveList());
     };
 
-    const handleOpenShareModal = (saveID: number) => {
-        setShareSaveID(saveID);
-        setShareModalOpened(true);
+    const handleEditSaveName = async (saveId: number, newName: string) => {
+        if (!saveId) return;
+        await mutateSave(`${API_ENDPOINT.SAVES}/${saveId}/metadata`, {
+            method: 'PATCH',
+            body: JSON.stringify({ index: newName }),
+        });
+    };
+
+    const handleEditSaveIntro = async (saveId: number, newIntro: string) => {
+        if (!saveId) return;
+        await mutateSave(`${API_ENDPOINT.SAVES}/${saveId}/metadata`, {
+            method: 'PATCH',
+            body: JSON.stringify({ intro: newIntro }),
+        });
+    };
+
+    const handlePublishSave = async (saveId: number) => {
+        if (!saveId || publishLoadingSaveId !== undefined) return;
+        setPublishLoadingSaveId(saveId);
+        try {
+            await mutateSave(`${API_ENDPOINT.SHARE}/${saveId}`, { method: 'POST' }, [200, 201]);
+        } finally {
+            setPublishLoadingSaveId(undefined);
+            setPublishConfirmSaveId(undefined);
+        }
+    };
+
+    const handleUnpublishSave = async (saveId: number) => {
+        if (!saveId || publishLoadingSaveId === saveId) return;
+        setPublishLoadingSaveId(saveId);
+        try {
+            await mutateSave(`${API_ENDPOINT.SHARE}/${saveId}`, { method: 'DELETE' }, [204, 200]);
+        } finally {
+            setPublishLoadingSaveId(undefined);
+        }
     };
 
     return (
@@ -241,53 +298,151 @@ const SavesSection = () => {
             </RMSectionHeader>
 
             <RMSectionBody direction="column" gap="xs">
-                {saveList?.map(save => (
-                    <Card key={save.id} withBorder shadow="sm">
-                        <Group>
-                            <InlineEdit
-                                initialValue={save.index}
-                                onSave={val => handleEditSaveName(save.id, val)}
-                                textInputWidth="177px"
-                            />
-                            <ActionIcon
-                                disabled={isUpdateDisabled(save.id)}
-                                loading={syncButtonIsLoading === save.id}
-                                onClick={() => handleSync(save.id)}
-                                title={save.id === localCurrentSaveId ? t('Sync now') : t('Sync this slot')}
-                            >
-                                {save.id === localCurrentSaveId ? <MdOutlineSync /> : <MdOutlineSyncAlt />}
-                            </ActionIcon>
-                            <ActionIcon onClick={() => handleOpenShareModal(save.id)} title={t('Share')}>
-                                <MdOutlineShare />
-                            </ActionIcon>
-                            <ActionIcon
-                                color="red"
-                                loading={deleteButtonIsLoading === save.id}
-                                onClick={() => handleDeleteSave(save.id)}
-                                title={t('Delete')}
-                            >
-                                <MdDeleteOutline />
-                            </ActionIcon>
-                        </Group>
-                        <Group justify="space-between" mt="md" mb="md">
+                {saveList?.map(save => {
+                    const isPublished = Boolean(save.share);
+                    const hasExportSubscription = Boolean(activeSubscriptions.RMP_EXPORT);
+                    const isPublishSwitchDisabled =
+                        publishLoadingSaveId === save.id || (!isPublished && !hasExportSubscription);
+                    return (
+                        <Card key={save.id} withBorder shadow="sm">
+                            <Group>
+                                <InlineEdit
+                                    initialValue={save.index}
+                                    onSave={val => handleEditSaveName(save.id, val)}
+                                    textInputWidth="177px"
+                                />
+                                <ActionIcon
+                                    disabled={isUpdateDisabled(save.id)}
+                                    loading={syncButtonIsLoading === save.id}
+                                    onClick={() => handleSync(save.id)}
+                                    title={save.id === localCurrentSaveId ? t('Sync now') : t('Sync this slot')}
+                                >
+                                    {save.id === localCurrentSaveId ? <MdOutlineSync /> : <MdOutlineSyncAlt />}
+                                </ActionIcon>
+                                <ActionIcon
+                                    color="red"
+                                    loading={deleteButtonIsLoading === save.id}
+                                    onClick={() => handleDeleteSave(save.id)}
+                                    title={t('Delete')}
+                                >
+                                    <MdDeleteOutline />
+                                </ActionIcon>
+                            </Group>
+                            <Group justify="space-between" mt="md" mb="md">
+                                <Text>
+                                    {t('ID')}: {save.id}
+                                </Text>
+                                <Text>
+                                    {t('Status')}:{' '}
+                                    {save.id === localCurrentSaveId ? t('Current save') : t('Cloud save')}
+                                </Text>
+                            </Group>
                             <Text>
-                                {t('ID')}: {save.id}
+                                {t('Last update at')}: {new Date(save.lastUpdateAt).toLocaleString()}
                             </Text>
-                            <Text>
-                                {t('Status')}: {save.id === localCurrentSaveId ? t('Current save') : t('Cloud save')}
-                            </Text>
-                        </Group>
-                        <Text>
-                            {t('Last update at')}: {new Date(save.lastUpdateAt).toLocaleString()}
-                        </Text>
-                    </Card>
-                ))}
+                            <Box mt="xs">
+                                <InlineEdit
+                                    initialValue={save.intro ?? ''}
+                                    onSave={val => handleEditSaveIntro(save.id, val)}
+                                    multiline
+                                    maxLength={1000}
+                                    fontWeight="normal"
+                                    placeholder={t('Add an introduction...')}
+                                    emptyPlaceholder={t('No introduction')}
+                                />
+                            </Box>
+                            {!isAppStore && (
+                                <Stack gap="xs" mt="xs">
+                                    <Group justify="space-between" align="center" wrap="wrap">
+                                        <Tooltip
+                                            label={t('Requires RMP_EXPORT subscription')}
+                                            disabled={isPublished || hasExportSubscription}
+                                        >
+                                            <span style={{ display: 'inline-flex' }}>
+                                                <Switch
+                                                    label={t('Publish to gallery')}
+                                                    checked={isPublished}
+                                                    disabled={isPublishSwitchDisabled}
+                                                    onChange={event => {
+                                                        if (event.currentTarget.checked) {
+                                                            setPublishConfirmSaveId(save.id);
+                                                        } else {
+                                                            handleUnpublishSave(save.id);
+                                                        }
+                                                    }}
+                                                />
+                                            </span>
+                                        </Tooltip>
+                                        {isPublished && hasExportSubscription && (
+                                            <CopyButton
+                                                value={`${galleryOrigin}/?app=rmp-gallery&h=/fantasy/${save.id}`}
+                                                timeout={2000}
+                                            >
+                                                {({ copied, copy }) => (
+                                                    <Button
+                                                        variant="light"
+                                                        size="xs"
+                                                        leftSection={copied ? <MdCheck /> : <MdContentCopy />}
+                                                        onClick={copy}
+                                                    >
+                                                        {copied ? t('Copied') : t('Copy gallery link')}
+                                                    </Button>
+                                                )}
+                                            </CopyButton>
+                                        )}
+                                    </Group>
+                                    {isPublished && !hasExportSubscription && (
+                                        <Text size="xs" c="yellow">
+                                            {t('Subscription expired, hidden from gallery')}
+                                        </Text>
+                                    )}
+                                </Stack>
+                            )}
+                        </Card>
+                    );
+                })}
             </RMSectionBody>
-            <ShareModal
-                opened={shareModalOpened}
-                onClose={() => setShareModalOpened(false)}
-                shareSaveInfo={saveList?.find(save => save.id === shareSaveID)}
-            />
+            {!isAppStore && (
+                <Modal
+                    opened={publishConfirmSaveId !== undefined}
+                    onClose={() => {
+                        if (publishLoadingSaveId === undefined) setPublishConfirmSaveId(undefined);
+                    }}
+                    title={t('Publish to gallery')}
+                >
+                    <Stack gap="xs">
+                        <Text>{t('Before publishing this save to the gallery, please note:')}</Text>
+                        <List withPadding>
+                            <List.Item>{t('Anyone can load and copy this save.')}</List.Item>
+                            <List.Item>{t('Your author nickname will be shown publicly.')}</List.Item>
+                            <List.Item>
+                                {t('Content must follow community rules and may be removed if it violates them.')}
+                            </List.Item>
+                        </List>
+                        <Group justify="flex-end" mt="md">
+                            <Button
+                                variant="default"
+                                disabled={publishLoadingSaveId !== undefined}
+                                onClick={() => setPublishConfirmSaveId(undefined)}
+                            >
+                                {t('Cancel')}
+                            </Button>
+                            <Button
+                                loading={
+                                    publishConfirmSaveId !== undefined && publishLoadingSaveId === publishConfirmSaveId
+                                }
+                                onClick={() => {
+                                    if (publishConfirmSaveId !== undefined) {
+                                        handlePublishSave(publishConfirmSaveId);
+                                    }
+                                }}
+                            >
+                                {t('Publish')}
+                            </Button>
+                        </Group>
+                    </Stack>
+                </Modal>
+            )}
         </RMSection>
     );
 };
