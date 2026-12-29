@@ -1,12 +1,14 @@
 .workspace {
     flex: 1;
     min-width: 0;
+    min-height: 0;
     transform: translateZ(0);
     overflow: hidden;
 }
 
 .app-container {
     height: 100%;
+    min-height: 0;
     display: none;
     overflow: hidden;
 
