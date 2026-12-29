@@ -73,6 +73,7 @@ The shell owns the Rail Map Toolkit account: login/register/password flows, toke
 
 - Keep shell state in Redux (typed hooks `useRootDispatch`/`useRootSelector` from `src/redux/`); dispatch focused actions instead of duplicating derived state in components. Side effects that persist state belong in the listener middleware setup in `init.ts`, not scattered through components.
 - Use the existing Mantine components, `@railmapgen/mantine-components` shell components (`RMWindow`, `RMPage`, `RMSection`, …), CSS modules, and nearby component patterns. The shell must work at mobile widths too: the nav menu overlays and auto-closes on selection there, and safe-area insets are handled per app via `supportSafeAreaInset`.
+- Standalone (PWA) height: `src/index.css` sizes `html` with `100vh` in `display-mode: standalone`. Do not switch this to `100dvh` — on iOS standalone it resolves short of the full screen (by roughly the top safe-area inset), leaving a black bar at the bottom (verified on device, #451). Relatedly, every flex level of the shell height chain (`RMPage` row, nav body/aside/main, workspace, app container) carries `min-height: 0` so the non-PRD warning alert cannot push the bottom of the shell past the viewport; keep that when refactoring layout.
 - All user-facing text goes through `useTranslation`; keep every locale file in `src/i18n/translations/` consistent when adding or changing strings. Language codes and names come from `@railmapgen/rmg-translate` — do not hard-code a language list.
 - Add or update focused tests for behaviour changes, especially tab open/close/focus semantics, registry filtering, init/restore, and save-sync decisions. For UI tests, prefer `@testing-library/user-event` over `fireEvent`, query by accessible role/name, and use the custom `render` from `src/test-utils.tsx` so store/i18n/Mantine providers are present.
 - Iframes in tests do not load real apps; assert on tab state, iframe `src`/`id`, and dispatched effects rather than embedded content.
@@ -107,9 +108,20 @@ Deployment follows the same pattern as the other Rail Map Generator family repos
 - Pull requests run `.github/workflows/code-check.yml` (fonts check, lint, tests) and, for Tauri changes, `tauri-code-check.yml`.
 - The desktop app is published separately by `.github/workflows/build-tauri.yml`, on manual dispatch and a monthly schedule; it is not part of a normal web preview deployment.
 
+## Environments and mirrors
+
+The same shell build is served from several origins; `info.json` at each origin root reports its `environment` and `instance`, which is what `rmgRuntime.getEnv()` / `getInstance()` surface in the app:
+
+- Production, official site (`PRD`, `Org`): https://railmapgen.org
+- Production, GitHub Pages mirror (`PRD`, `GitHub`): https://railmapgen.github.io
+- Production, GitLab Pages mirror (`PRD`, `GitLab`): https://railmapgen.gitlab.io (retirement notice is shown on this instance)
+- UAT preview (`UAT`, `GitHub`): https://uat-railmapgen.github.io
+
+Embedded apps are sibling paths on the same origin in each case (for example, RMG is `/rmg/` on all of them) and are deployed to UAT independently per app, so the UAT shell loads whatever UAT build of each app is currently published there — check `/<app>/info.json` on the UAT origin to see which branch/version that is. Non-PRD environments show the testing-environment warning alert in the nav menu; that alert is often the only visible difference between UAT and PRD, so check layout with it present.
+
 ## Preview deployment
 
 - After pushing a branch change to the remote, an agent may trigger the `.github/workflows/build.yml` workflow upon request.
-- Select the branch that was just pushed, set `auto_deploy` to `UAT`, and set `bump_version` to `patch`.
+- Select the branch that was just pushed, set `auto_deploy` to `UAT`, and set `bump_version` to `patch`. The preview is then served at https://uat-railmapgen.github.io.
 - Do not select `PRD` for a preview deployment.
 - After triggering the workflow, report the run link and do not wait for the result; it takes a while.
