@@ -69,7 +69,7 @@
     overflow-x: hidden;
     overflow-y: auto;
 
-    > button:not(:first-of-type) {
+    > span:not(:first-of-type) {
         margin-top: var(--mantine-spacing-xs);
     }
 }

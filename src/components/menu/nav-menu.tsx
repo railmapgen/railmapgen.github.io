@@ -1,8 +1,8 @@
-import { ActionIcon, Alert, Anchor, Avatar, Divider, Title, Tooltip } from '@mantine/core';
-import { RMEnvBadge, RMWindowHeader } from '@railmapgen/mantine-components';
+import { ActionIcon, Alert, Anchor, Avatar, Divider, Title } from '@mantine/core';
+import { RMEnvBadge, RMTooltip, RMWindowHeader } from '@railmapgen/mantine-components';
 import rmgRuntime from '@railmapgen/rmg-runtime';
 import clsx from 'clsx';
-import { ComponentProps, ReactNode, useEffect } from 'react';
+import { ComponentProps, CSSProperties, ReactNode, useEffect } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import {
     MdOutlineApps,
@@ -34,6 +34,9 @@ type AsideButton = {
     label: string;
     Icon: ReactNode;
     ActionIconProps?: ComponentProps<typeof ActionIcon>;
+    // Layout belongs on RMTooltip's wrapper: it, not the button, is the
+    // aside flex item (margin/display on the button would be inert).
+    wrapperStyle?: CSSProperties;
 };
 
 export default function NavMenu() {
@@ -64,7 +67,7 @@ export default function NavMenu() {
             key: 'devtools',
             label: t('Devtools'),
             Icon: <MdOutlineBuild size={22} />,
-            ActionIconProps: { style: { display: isShowDevtools(lastShowDevtools) ? 'inline-flex' : 'none' } },
+            wrapperStyle: { display: isShowDevtools(lastShowDevtools) ? undefined : 'none' },
         },
         {
             key: 'account',
@@ -78,7 +81,7 @@ export default function NavMenu() {
                     color="initials"
                 />
             ),
-            ActionIconProps: { mt: 'auto' },
+            wrapperStyle: { marginTop: 'auto' },
         },
         {
             key: 'contributors',
@@ -147,8 +150,14 @@ export default function NavMenu() {
 
                 <div className={classes.body}>
                     <div className={classes.aside}>
-                        {asideButtons.map(({ key, label, Icon, ActionIconProps }) => (
-                            <Tooltip key={key} label={label} position="right" withArrow>
+                        {asideButtons.map(({ key, label, Icon, ActionIconProps, wrapperStyle }) => (
+                            <RMTooltip
+                                key={key}
+                                label={label}
+                                position="right"
+                                withArrow
+                                wrapperProps={{ style: wrapperStyle }}
+                            >
                                 <ActionIcon
                                     aria-label={label}
                                     variant={menuView === key ? 'light' : 'subtle'}
@@ -159,7 +168,7 @@ export default function NavMenu() {
                                 >
                                     {Icon}
                                 </ActionIcon>
-                            </Tooltip>
+                            </RMTooltip>
                         ))}
                     </div>
                     <Divider orientation="vertical" />
