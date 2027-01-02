@@ -1,3 +1,15 @@
+.root {
+    /* Allow the page row to shrink to the window height instead of
+       growing with its content (e.g. the non-PRD warning alert in
+       the nav menu), which pushed the bottom of the shell past the
+       viewport in iOS standalone (PWA) mode. See #451.
+       Kept RMT-local: library-wide min-height broke consumer layouts
+       (mantine-components#8). */
+    :global(.rm-page) {
+        min-height: 0;
+    }
+}
+
 .burger {
     position: absolute;
     top: env(safe-area-inset-top);

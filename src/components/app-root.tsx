@@ -38,7 +38,7 @@ export default function AppRoot() {
 
     return (
         <BrowserRouter basename={import.meta.env.BASE_URL}>
-            <RMWindow className={clsx(isShowMenu && 'show-menu')}>
+            <RMWindow className={clsx(classes.root, isShowMenu && 'show-menu')}>
                 <ActionIcon
                     className={classes.burger}
                     variant={isShowMenu ? 'subtle' : 'filled'}
