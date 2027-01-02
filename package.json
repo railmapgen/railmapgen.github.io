@@ -9,7 +9,7 @@
     "dependencies": {
         "@mantine/core": "^9.1.0",
         "@mantine/hooks": "^9.1.0",
-        "@railmapgen/mantine-components": "^1.0.0",
+        "@railmapgen/mantine-components": "^1.1.5",
         "@railmapgen/rmg-runtime": "^13.3.0",
         "@railmapgen/rmg-translate": "^3.6.0",
         "@reduxjs/toolkit": "^2.11.2",

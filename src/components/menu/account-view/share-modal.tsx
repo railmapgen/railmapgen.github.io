@@ -10,8 +10,8 @@ import {
     Text,
     TextInput,
     Title,
-    Tooltip,
 } from '@mantine/core';
+import { RMTooltip } from '@railmapgen/mantine-components';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { MdCheck, MdContentCopy, MdWarning } from 'react-icons/md';
@@ -158,7 +158,7 @@ const ShareModal: React.FC<ShareModalProps> = ({ opened, onClose, shareSaveInfo 
                         rightSection={
                             <CopyButton value={`${window.origin}?app=rmp&s=${share.s}.org`} timeout={2000}>
                                 {({ copied: btnCopied, copy }) => (
-                                    <Tooltip label={btnCopied ? t('Copied') : t('Copy')} withArrow position="right">
+                                    <RMTooltip label={btnCopied ? t('Copied') : t('Copy')} withArrow position="right">
                                         <ActionIcon
                                             color={btnCopied ? 'teal' : 'gray'}
                                             onClick={() => {
@@ -168,7 +168,7 @@ const ShareModal: React.FC<ShareModalProps> = ({ opened, onClose, shareSaveInfo 
                                         >
                                             {btnCopied || copied ? <MdCheck /> : <MdContentCopy />}
                                         </ActionIcon>
-                                    </Tooltip>
+                                    </RMTooltip>
                                 )}
                             </CopyButton>
                         }

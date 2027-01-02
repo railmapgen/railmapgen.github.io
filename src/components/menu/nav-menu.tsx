@@ -1,5 +1,5 @@
-import { ActionIcon, Alert, Anchor, Avatar, Divider, Title, Tooltip } from '@mantine/core';
-import { RMEnvBadge, RMWindowHeader } from '@railmapgen/mantine-components';
+import { ActionIcon, Alert, Anchor, Avatar, Divider, Title } from '@mantine/core';
+import { RMEnvBadge, RMTooltip, RMWindowHeader } from '@railmapgen/mantine-components';
 import rmgRuntime from '@railmapgen/rmg-runtime';
 import clsx from 'clsx';
 import { ComponentProps, ReactNode, useEffect } from 'react';
@@ -148,7 +148,7 @@ export default function NavMenu() {
                 <div className={classes.body}>
                     <div className={classes.aside}>
                         {asideButtons.map(({ key, label, Icon, ActionIconProps }) => (
-                            <Tooltip key={key} label={label} position="right" withArrow>
+                            <RMTooltip key={key} label={label} position="right" withArrow>
                                 <ActionIcon
                                     aria-label={label}
                                     variant={menuView === key ? 'light' : 'subtle'}
@@ -159,7 +159,7 @@ export default function NavMenu() {
                                 >
                                     {Icon}
                                 </ActionIcon>
-                            </Tooltip>
+                            </RMTooltip>
                         ))}
                     </div>
                     <Divider orientation="vertical" />
